@@ -1,0 +1,9 @@
+# Static publish, no build step. Every byte in this directory is the app.
+[build]
+  publish = "."
+  command = ""
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

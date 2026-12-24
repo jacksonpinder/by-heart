@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">  <!-- frame-ancestors is header-only; see _headers -->
+<meta name="theme-color" content="#E7EDE0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F120E" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="By Heart">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>By Heart</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<div id="app">
+
+<!-- setup -->
+<section class="screen fill" id="s-setup" hidden>
+  <header class="intro">
+    <h1 class="visually-hidden" tabindex="-1">By Heart</h1>
+    <div class="mask mark" id="setup-mark" aria-hidden="true"></div>
+    <p class="lede">Practice the numbers you want to know from memory.</p>
+  </header>
+
+  <h2>Your passphrase</h2>
+  <p class="note">It locks everything on this device. There is no reset, so if you lose it, your cards are gone.</p>
+
+  <div class="stack" id="setup-generated">
+    <div class="phrase" id="setup-phrase" aria-live="polite"></div>
+    <div class="row">
+      <button class="btn grow" id="setup-reroll" type="button">New phrase</button>
+      <button class="btn grow" id="setup-copy" type="button">Copy</button>
+    </div>
+    <p class="note strong">Write it on paper before you go on.</p>
+  </div>
+
+  <div class="field" id="setup-own-field" hidden>
+    <label for="setup-input">Passphrase</label>
+    <input id="setup-input" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="setup-strength">
+    <p class="note" id="setup-strength"></p>
+  </div>
+
+  <div class="field">
+    <label for="setup-confirm">Type it again</label>
+    <input id="setup-confirm" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="setup-error">
+    <p class="error" id="setup-error" role="alert" hidden></p>
+  </div>
+
+  <button class="btn primary wide" id="setup-go" type="button">Set passphrase</button>
+  <p class="note busy" id="setup-bench" role="status" hidden></p>
+  <button class="btn text wide" id="setup-own" type="button">Use my own passphrase</button>
+  <button class="btn text wide" id="setup-back-gen" type="button" hidden>Generate one for me</button>
+</section>
+
+<!-- unlock -->
+<section class="screen fill" id="s-unlock" hidden>
+  <div class="unlock">
+    <h1 class="visually-hidden" tabindex="-1">By Heart</h1>
+    <!-- the name, cued the way a card is: first letters only until you unlock it -->
+    <div class="mask mark" id="unlock-mark" aria-hidden="true"></div>
+    <div class="field">
+      <label for="unlock-input">Passphrase</label>
+      <input id="unlock-input" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="unlock-error">
+      <p class="error" id="unlock-error" role="alert" hidden></p>
+    </div>
+    <button class="btn primary wide" id="unlock-go" type="button">Unlock</button>
+    <p class="note busy" id="unlock-spinner" role="status" hidden>Unlocking</p>
+  </div>
+</section>
+
+<!-- home -->
+<section class="screen fill" id="s-home" hidden>
+  <header class="bar">
+    <h1 class="wordmark" tabindex="-1">By Heart</h1>
+    <button class="btn text" id="home-lock" type="button">Lock</button>
+  </header>
+
+  <div class="banner" id="backup-banner" hidden>
+    <p id="backup-banner-text"></p>
+    <div class="row">
+      <button class="btn" id="banner-export" type="button">Back up now</button>
+      <button class="btn text" id="banner-dismiss" type="button">Not now</button>
+    </div>
+  </div>
+
+  <div class="today">
+    <p class="headline" id="due-count"></p>
+    <p class="note" id="due-note" hidden></p>
+  </div>
+
+  <button class="btn primary wide tall" id="home-start" type="button">Start review</button>
+
+  <nav class="list" aria-label="By Heart">
+    <button class="item nav" id="home-cards" type="button">Cards<span class="value" id="home-card-tally"></span></button>
+    <button class="item nav" id="home-settings" type="button">Settings</button>
+  </nav>
+</section>
+
+<!-- nothing due -->
+<section class="screen fill" id="s-empty" hidden>
+  <header class="bar">
+    <button class="btn text back" id="empty-home" type="button">Home</button>
+    <button class="btn text" id="empty-lock" type="button">Lock</button>
+  </header>
+  <div class="today">
+    <h1 class="headline" tabindex="-1" id="empty-title">Nothing due</h1>
+    <p class="note" id="empty-next"></p>
+  </div>
+  <button class="btn wide tall" id="empty-practice" type="button">Practice anyway</button>
+  <p class="note" id="empty-practice-note">Practice doesn't change your schedule.</p>
+  <button class="btn primary wide tall" id="empty-add" type="button" hidden>Add card</button>
+</section>
+
+<!-- review: everything sits at the top, because the keyboard owns the bottom half -->
+<section class="screen fill" id="s-review" hidden>
+  <header class="bar">
+    <button class="btn text" id="review-quit" type="button">End</button>
+    <p class="bar-title" id="review-progress"></p>
+  </header>
+
+  <div class="card-head">
+    <h1 class="card-label" id="review-label" tabindex="-1"></h1>
+    <p class="note" id="review-box"></p>
+  </div>
+
+  <div class="mask" id="review-mask" role="img"></div>
+  <p class="activity-note" id="activity-note" hidden></p>
+
+  <!-- learning step 0: the answer is fully visible; the work is encoding it -->
+  <div class="stack" id="act-anchor" hidden>
+    <div class="aids-edit" id="anchor-fields"></div>
+    <button class="btn primary wide" id="anchor-done" type="button">Continue</button>
+  </div>
+
+  <!-- learning step 1-2: recognition and ordering, so the retrieval succeeds -->
+  <div class="stack" id="act-assemble" hidden>
+    <div class="slots" id="assemble-slots" role="group" aria-label="Your order"></div>
+    <div class="tiles" id="assemble-tiles" role="group" aria-label="Groups to choose from"></div>
+    <div class="row">
+      <button class="btn" id="assemble-undo" type="button">Undo</button>
+      <button class="btn primary grow" id="assemble-check" type="button">Check</button>
+    </div>
+  </div>
+
+  <div class="stack" id="review-answer-area">
+    <label class="visually-hidden" for="review-input">Answer</label>
+    <input id="review-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore aria-describedby="review-error review-hint-text">
+    <p class="error" id="review-error" role="alert" hidden></p>
+    <p class="hint-text" id="review-hint-text" role="status" hidden></p>
+    <div class="row">
+      <button class="btn" id="review-hint" type="button">Hint</button>
+      <button class="btn primary grow" id="review-submit" type="button">Check</button>
+    </div>
+  </div>
+
+  <!-- memory-aid probe: shown before feedback on roughly one review in four -->
+  <div class="stack" id="mediator-probe" hidden>
+    <label class="probe-q" id="probe-question" for="probe-input"></label>
+    <input id="probe-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <p class="probe-reveal" id="probe-reveal" hidden></p>
+    <div class="row" id="probe-actions">
+      <button class="btn primary grow" id="probe-show" type="button">Show mine</button>
+    </div>
+    <div class="row" id="probe-grade" hidden>
+      <button class="btn grow" id="probe-missed" type="button">Missed it</button>
+      <button class="btn grow" id="probe-got" type="button">Got it</button>
+    </div>
+  </div>
+
+  <!-- mandatory feedback: no auto-advance, no dismissal except the button -->
+  <div class="feedback" id="feedback" hidden role="alert">
+    <p class="verdict" id="fb-verdict"></p>
+    <div class="mask answer" id="fb-answer" role="img"></div>
+    <ul class="diff" id="fb-diff"></ul>
+    <dl class="aids" id="fb-mediators" hidden></dl>
+    <p class="note" id="fb-hint" hidden></p>
+    <div class="next-time" id="fb-next">
+      <p id="fb-cue"></p>
+      <div class="mask small" id="fb-next-mask" role="img" hidden></div>
+    </div>
+    <div class="dock">
+      <button class="btn primary wide tall" id="fb-continue" type="button">Continue</button>
+    </div>
+  </div>
+</section>
+
+<!-- summary -->
+<section class="screen fill" id="s-summary" hidden>
+  <header class="intro">
+    <h1 class="headline" id="sum-score" tabindex="-1"></h1>
+    <p class="note" id="sum-note" hidden></p>
+  </header>
+  <ul class="list" id="sum-list"></ul>
+  <div class="dock">
+    <button class="btn primary wide tall" id="sum-more" type="button" hidden>Keep going</button>
+    <button class="btn primary wide tall" id="sum-done" type="button">Done</button>
+  </div>
+</section>
+
+<!-- cards -->
+<section class="screen" id="s-cards" hidden>
+  <header class="bar">
+    <button class="btn text back" id="cards-back" type="button">Home</button>
+    <h1 class="bar-title" tabindex="-1">Cards</h1>
+    <button class="btn text" id="cards-add" type="button" aria-label="Add card">Add</button>
+  </header>
+  <ul class="list ledger" id="card-list"></ul>
+  <div class="stack" id="cards-empty" hidden>
+    <p class="note">No cards yet.</p>
+    <button class="btn primary wide" id="cards-add-first" type="button">Add card</button>
+  </div>
+</section>
+
+<!-- card editor -->
+<section class="screen" id="s-edit" hidden>
+  <header class="bar">
+    <button class="btn text" id="edit-cancel" type="button">Cancel</button>
+    <h1 class="bar-title" id="edit-title" tabindex="-1">Add card</h1>
+    <button class="btn text strong" id="edit-save" type="button" aria-label="Save card">Save</button>
+  </header>
+  <p class="error" id="edit-error" role="alert" hidden></p>
+  <p class="note" id="edit-progress" hidden></p>
+
+  <div class="group">
+    <div class="field">
+      <label for="edit-label">Name</label>
+      <input id="edit-label" type="text" autocomplete="off" autocapitalize="words" placeholder="Library card">
+    </div>
+    <div class="field">
+      <label for="edit-format">Type</label>
+      <select id="edit-format">
+        <option value="digits">Digits</option>
+        <option value="alphanumeric">Letters and digits</option>
+        <option value="date">Date</option>
+        <option value="text">Text</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="edit-answer">Answer</label>
+      <input id="edit-answer" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore aria-describedby="edit-answer-note">
+      <p class="note" id="edit-answer-note"></p>
+    </div>
+  </div>
+
+  <div class="group" id="edit-chunk-field">
+    <h2>Groups</h2>
+    <p class="note" id="chunk-help">Tap between characters to split them.</p>
+    <div class="chunk-editor" id="chunk-editor" role="group" aria-label="Split the answer into groups"></div>
+    <p class="warn" id="chunk-warn" role="status" hidden></p>
+    <div class="chips" id="chunk-presets"></div>
+    <details id="chunk-typed">
+      <summary class="btn text">Type the groups</summary>
+      <div class="row">
+        <input class="grow" id="chunk-text" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="3-2-4" aria-label="Group sizes">
+        <button class="btn" id="chunk-apply" type="button">Apply</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="group" id="edit-aids">
+    <h2>Memory aids</h2>
+    <p class="note">A word or picture for each group. These help the most.</p>
+    <div class="aids-edit" id="mediator-fields"></div>
+  </div>
+
+  <div class="group">
+    <div class="field">
+      <label for="edit-hint">Hint</label>
+      <input id="edit-hint" type="text" autocomplete="off" aria-describedby="hint-warn">
+      <p class="warn" id="hint-warn" role="status" hidden></p>
+    </div>
+    <div class="field">
+      <label for="edit-confidence">How well do you know it?</label>
+      <select id="edit-confidence" aria-describedby="edit-confidence-note">
+        <option value="new">Not at all</option>
+        <option value="familiar">Getting there</option>
+        <option value="known">I know it</option>
+      </select>
+      <p class="note" id="edit-confidence-note"></p>
+    </div>
+    <div class="field">
+      <label for="edit-priority">Priority</label>
+      <select id="edit-priority" aria-describedby="edit-priority-note">
+        <option value="2">High</option>
+        <option value="1">Normal</option>
+        <option value="0">Low</option>
+      </select>
+      <p class="note" id="edit-priority-note"></p>
+    </div>
+  </div>
+
+  <button class="btn danger wide" id="edit-delete" type="button" hidden>Delete card</button>
+</section>
+
+<!-- settings -->
+<section class="screen" id="s-settings" hidden>
+  <header class="bar">
+    <button class="btn text back" id="settings-back" type="button">Home</button>
+    <h1 class="bar-title" tabindex="-1">Settings</h1>
+  </header>
+
+  <div class="group">
+    <h2>Backup</h2>
+    <div class="list">
+      <div class="item">Last backup<span class="value" id="settings-last"></span></div>
+      <button class="item act" id="settings-export" type="button">Back up now</button>
+      <button class="item act" id="settings-import" type="button">Import backup</button>
+    </div>
+    <p class="error" id="settings-import-error" role="alert" hidden></p>
+    <p class="note">Deleting the home-screen icon erases your cards. Keep a backup in Files or iCloud Drive. It opens with your passphrase.</p>
+    <input id="import-file" type="file" accept="application/json,.json" aria-label="Backup file" hidden>
+  </div>
+
+  <div class="group">
+    <h2>Reviews</h2>
+    <div class="list">
+      <div class="item">
+        <label for="settings-cap">Cards per session</label>
+        <input class="inline" id="settings-cap" type="number" min="1" max="200" inputmode="numeric">
+      </div>
+    </div>
+  </div>
+
+  <div class="group">
+    <h2>Security</h2>
+    <div class="list">
+      <button class="item act" id="settings-lock" type="button">Lock now</button>
+      <details id="settings-pass">
+        <summary class="item nav">Change passphrase</summary>
+        <div class="drawer">
+          <div class="field">
+            <label for="settings-newpass">New passphrase</label>
+            <input id="settings-newpass" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="settings-newpass2">Type it again</label>
+            <input id="settings-newpass2" type="password" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="settings-pass-error">
+            <p class="error" id="settings-pass-error" role="alert" hidden></p>
+          </div>
+          <p class="note">Older backups still open with the old passphrase.</p>
+          <button class="btn primary wide" id="settings-changepass" type="button">Change passphrase</button>
+        </div>
+      </details>
+      <details id="settings-erase">
+        <summary class="item nav danger-text">Erase everything</summary>
+        <div class="drawer">
+          <div class="field">
+            <label for="settings-confirm-delete">Type DELETE to erase every card on this device</label>
+            <input id="settings-confirm-delete" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="settings-erase-error">
+            <p class="error" id="settings-erase-error" role="alert" hidden></p>
+          </div>
+          <button class="btn danger wide" id="settings-delete" type="button">Erase everything</button>
+        </div>
+      </details>
+    </div>
+    <p class="note" id="settings-meta"></p>
+  </div>
+</section>
+
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<!-- passphrase prompts and confirmations. A native dialog keeps focus inside,
+     closes on Escape and hands focus back to whatever opened it. -->
+<dialog class="modal" id="modal" aria-labelledby="modal-title" aria-describedby="modal-body">
+  <h2 id="modal-title"></h2>
+  <p class="note" id="modal-body"></p>
+  <div class="field" id="modal-field" hidden>
+    <label for="modal-input" id="modal-label"></label>
+    <input id="modal-input" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-describedby="modal-error">
+    <p class="error" id="modal-error" role="alert" hidden></p>
+  </div>
+  <div class="modal-actions" id="modal-actions">
+    <button class="btn" id="modal-cancel" type="button">Cancel</button>
+    <button class="btn danger" id="modal-alt" type="button" hidden></button>
+    <button class="btn primary" id="modal-ok" type="button">OK</button>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
