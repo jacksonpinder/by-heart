@@ -557,8 +557,8 @@ export function shouldTestMediator(card, rng = defaultRng) {
 
 export function newCard({ label, format, answer, chunkPattern, mediators, hint, priority, confidence }, today = todayISO()) {
   const pattern = chunkPattern && chunkPattern.length ? chunkPattern.slice() : [answer.length];
-  const perr = validatePattern(pattern, answer.length);
-  if (perr) throw new Error(`newCard: ${perr}`);
+  const patternError = validatePattern(pattern, answer.length);
+  if (patternError) throw new Error(`newCard: ${patternError}`);
   return {
     id: cardId(),
     label,
