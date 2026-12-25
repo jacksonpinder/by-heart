@@ -12,7 +12,7 @@ other sites. The code hasn't had an outside security review.
 
 - **Someone picking up your phone.** The app locks when you leave it, and after three minutes without
   a tap or a key press.
-- **Someone getting a backup file.** It's encrypted with the passphrase you typed when you made it.
+- **Someone getting a backup file.** It's encrypted with your passphrase.
 
 ## What it doesn't protect against
 

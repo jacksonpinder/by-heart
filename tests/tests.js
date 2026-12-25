@@ -8,19 +8,19 @@ import { WORDS } from '../js/wordlist.js';
 const results = [];
 let group = '';
 
-function describe(name) { group = name; }
+export function describe(name) { group = name; }
 
 function ok(name, cond, detail = '') {
   results.push({ group, name, pass: !!cond, detail: cond ? '' : detail });
 }
 
-function eq(name, actual, expected) {
+export function eq(name, actual, expected) {
   const a = JSON.stringify(actual);
   const e = JSON.stringify(expected);
   ok(name, a === e, `got ${a}, wanted ${e}`);
 }
 
-async function throws(name, fn, matcher = () => true) {
+export async function throws(name, fn, matcher = () => true) {
   try {
     await fn();
     ok(name, false, 'no error thrown');

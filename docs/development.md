@@ -23,7 +23,7 @@ With Node 22.7 or later:
 node tests/run-node.mjs
 ```
 
-They cover `logic.js`, `crypto.js` and `backup.js`. The screens have no automated tests, so try your
+They cover `logic.js`, `crypto.js`, `backup.js` and parts of `store.js`. The screens have no automated tests, so try your
 change in a browser. You can also run the tests in a browser at <http://localhost:8000/tests/>. Use a
 private window, because once you've opened the app its offline cache answers that address too.
 

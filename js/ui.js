@@ -56,8 +56,13 @@ function toast(msg) {
 // Modal
 
 let modalResolve = null;
-/** Resolves true for OK, 'alt' for the optional third button, false for cancel. */
-function ask({ title, body = '', label = null, okText = 'OK', altText = null, danger = false }) {
+let modalCheck = null;
+/**
+ * Resolves true for OK, 'alt' for the optional third button, false for cancel.
+ * With a label it resolves to the typed passphrase, once `check` accepts it.
+ */
+function ask({ title, body = '', label = null, check = null, okText = 'OK', altText = null, danger = false }) {
+  modalCheck = check;
   $('modal-title').textContent = title;
   $('modal-body').textContent = body;
   $('modal-body').hidden = !body;
@@ -82,6 +87,24 @@ function closeModal(value) {
   const r = modalResolve;
   modalResolve = null;
   if (r) r(value);
+}
+
+async function submitModalPassphrase() {
+  const pass = $('modal-input').value;
+  if (!pass) return setError('modal-error', 'Enter your passphrase.');
+  if (!modalCheck) return closeModal(pass);
+
+  const asked = modalResolve;
+  setError('modal-error');
+  $('modal-ok').disabled = true;
+  try {
+    await modalCheck(pass);
+    if (modalResolve === asked) closeModal(pass); // it may have been cancelled meanwhile
+  } catch (e) {
+    if (modalResolve === asked) setError('modal-error', e instanceof BadPassphrase ? "That isn't your passphrase. Try again." : e.message);
+  } finally {
+    $('modal-ok').disabled = false;
+  }
 }
 
 // Cue mask view
@@ -1115,6 +1138,7 @@ async function doExport() {
       title: 'Back up your cards',
       body: 'Type your passphrase. The backup will open with the same one.',
       label: 'Passphrase',
+      check: store.openVault,
       okText: 'Back up',
     });
     if (!pass) return;
@@ -1232,12 +1256,8 @@ export function initUI() {
   initSettings();
 
   $('modal-ok').onclick = () => {
-    if (!$('modal-field').hidden) {
-      const v = $('modal-input').value;
-      if (!v) return setError('modal-error', 'Enter your passphrase.');
-      return closeModal(v);
-    }
-    closeModal(true);
+    if ($('modal-field').hidden) return closeModal(true);
+    submitModalPassphrase();
   };
   $('modal-alt').onclick = () => closeModal('alt');
   $('modal-cancel').onclick = () => closeModal(false);

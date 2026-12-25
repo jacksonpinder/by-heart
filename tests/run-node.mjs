@@ -1,7 +1,9 @@
 // node tests/run-node.mjs
 import { runAll } from './tests.js';
+import { runStoreTests } from './store-tests.mjs';
 
 const results = await runAll();
+await runStoreTests(); // adds to the same results
 let group = '';
 let fails = 0;
 

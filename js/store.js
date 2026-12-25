@@ -51,14 +51,20 @@ export async function setup(passphrase, iterations) {
   return state;
 }
 
-export async function unlock(passphrase) {
+/** Throws BadPassphrase if this isn't the passphrase for the cards on this device. */
+export async function openVault(passphrase) {
   const meta = readMeta();
   const blob = localStorage.getItem(VAULT_KEY);
   if (!meta || !blob) throw new Error('No vault on this device.');
-  const k = await deriveKey(passphrase, fromBase64(meta.salt), meta.iters);
+  const vaultKey = await deriveKey(passphrase, fromBase64(meta.salt), meta.iters);
   const { iv, ct } = JSON.parse(blob);
-  state = await decryptJSON(k, iv, ct);
-  key = k;
+  return { vaultKey, vaultState: await decryptJSON(vaultKey, iv, ct) };
+}
+
+export async function unlock(passphrase) {
+  const { vaultKey, vaultState } = await openVault(passphrase);
+  state = vaultState;
+  key = vaultKey;
   migrateState(state);
   armIdleTimer();
   return state;
