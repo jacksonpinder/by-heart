@@ -1,11 +1,7 @@
-// sw.js — app shell only.
+// Caches the app's own files so it opens offline. Cards are in localStorage, which a
+// service worker can't read.
 //
-// This worker never caches user data. There is no user data on the network:
-// everything personal lives encrypted in localStorage, which a service worker
-// cannot reach. The only job here is making the app launch with the plane in
-// airplane mode.
-//
-// Bump CACHE when any shell file changes.
+// Bump CACHE whenever a file in SHELL changes, or people keep getting the old one.
 
 const CACHE = 'byheart-shell-v4';
 
@@ -44,13 +40,10 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  // Navigations always resolve to the cached shell, so a cold offline launch works.
   if (e.request.mode === 'navigate') {
     e.respondWith(caches.match('./index.html').then((r) => r || fetch(e.request)));
     return;
   }
 
-  // Cache-first, and nothing is ever added at runtime. The shell was precached
-  // on install; anything outside it is not this app's business.
   e.respondWith(caches.match(e.request).then((hit) => hit || fetch(e.request)));
 });

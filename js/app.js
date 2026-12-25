@@ -1,22 +1,23 @@
-// app.js — bootstrap. Registers the shell cache, asks for persistent storage,
-// arms auto-lock, and hands off to the router.
-
 import { initUI, route } from './ui.js';
 import { installAutoLock } from './store.js';
 
-// Persistence is cheap to ask for and Safari grants it heuristically. It is not
-// a guarantee, which is why the export routine exists — see README.
+// The browser decides whether to grant this, and storage can still be cleared.
+// Backups are the real protection.
 async function requestPersistence() {
   try {
     if (navigator.storage && navigator.storage.persist) await navigator.storage.persist();
-  } catch { /* nothing to do about it either way */ }
+  } catch (e) {
+    console.warn('Could not ask for persistent storage:', e);
+  }
 }
 
 async function registerWorker() {
   if (!('serviceWorker' in navigator)) return;
   try {
     await navigator.serviceWorker.register('sw.js', { scope: './' });
-  } catch { /* the app still runs, it just won't launch offline */ }
+  } catch (e) {
+    console.warn("By Heart won't open offline:", e);
+  }
 }
 
 function boot() {

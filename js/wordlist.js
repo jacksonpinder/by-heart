@@ -1,6 +1,6 @@
-// 4096 common English words, 4-8 letters, frequency-ranked then filtered.
-// 12 bits per word: a 5-word passphrase carries 60 bits of entropy.
-// Stored as one space-delimited string to keep the module small.
+// 4096 common English words of 4 to 8 letters. Each adds 12 bits, so a five-word
+// passphrase has 60. All of them are in Josh Kaufman's google-10000-english list:
+// https://github.com/first20hours/google-10000-english
 const RAW = `
 aaron ability able abortion about above abroad absence absent absolute abstract abuse
 academic academy accept accepted access accessed accident account accuracy accurate accused acer

@@ -1,32 +1,18 @@
-/* ============================================================================
-   By Heart: palette, type and layout
-
-   The palette comes from greenbar ledger paper, the stock printed so people
-   could read long columns of figures without losing their place. That is what
-   this app does, so the green band is used only where it helps tracking: every
-   other group in an answer, and every other row in the card list.
+/* The colors come from greenbar ledger paper, which was printed with green bands so people
+   could follow long columns of figures. --band is only used that way: on alternate groups
+   in an answer and alternate rows in the card list.
 
      --paper  the page
-     --band   the printed band behind alternate groups and rows
      --sheet  lists and fields
      --ink    text and the main button
-     --soft   secondary text; clears 4.5:1 on paper, band and sheet
-     --blank  the rule under an empty character. It is the question, so it
-              clears 3:1 rather than sitting back as decoration
-     --edge   field outlines, 3:1 on the page
-     --rule   separators between rows; decoration only
-     --seal   ink blue: anything you can tap that is not a filled button, the
-              focus ring, and a correct answer
-     --stamp  ledger red: a wrong answer, an error, and erasing things
+     --soft   secondary text, at least 4.5:1 on paper, band and sheet
+     --blank  the line under a hidden character, at least 3:1
+     --edge   field outlines, at least 3:1 on the page
+     --rule   lines between rows
+     --seal   things you can tap, the focus ring and a correct answer
+     --stamp  a wrong answer, an error or erasing something
 
-   Type: the system face for everything you read, and the system monospace only
-   for things you memorize. Sizes are rem. On iOS the root follows the Text Size
-   setting; everywhere else it follows the browser's.
-
-   Signature: the character cells. An answer is a row of ruled cells that fills
-   and empties as clues come and go. The name on the lock screen is set the same
-   way. Everything around the cells stays plain.
-   ============================================================================ */
+   Monospace is only for the characters you memorize and the wordmark. */
 
 :root {
   color-scheme: light dark;
@@ -110,7 +96,7 @@ body {
   clip-path: inset(50%); white-space: nowrap;
 }
 
-/* ---------------------------------------------------------------- type */
+/* Type */
 
 h1, h2, p { margin: 0; }
 h1:focus { outline: none; } /* focused by script on a screen change, not a control */
@@ -125,7 +111,7 @@ h2 { font-size: 1.0625rem; font-weight: 600; }
 
 .intro { padding: 32px 0 28px; }
 
-/* ----------------------------------------------------------------- bar */
+/* Bar */
 
 .bar {
   position: sticky; top: 0; z-index: 10;
@@ -143,7 +129,7 @@ h2 { font-size: 1.0625rem; font-weight: 600; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ------------------------------------------------------------- buttons */
+/* Buttons */
 
 .btn {
   min-height: var(--tap); padding: 10px 18px;
@@ -194,7 +180,7 @@ h2 { font-size: 1.0625rem; font-weight: 600; }
 .grow { flex: 1; min-width: 0; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 
-/* --------------------------------------------------------------- lists */
+/* Lists */
 
 .list {
   list-style: none; margin: 0; padding: 0;
@@ -215,7 +201,7 @@ button.item:active, summary.item:active { background: var(--band); }
 .item-main { flex: 1; min-width: 0; overflow-wrap: break-word; }
 .item-main .note { display: block; }
 
-/* Greenbar: the band keeps your eye on the row, so no separators here. */
+/* The bands separate the rows, so there are no lines here. */
 /* At large text sizes the due date drops under the name instead of squeezing it. */
 .ledger .item { border-top: 0; flex-wrap: wrap; row-gap: 2px; }
 .ledger .item-main { flex-basis: 8rem; }
@@ -230,7 +216,7 @@ details[open] > summary.item.nav::after { transform: translateY(2px) rotate(-45d
 .drawer { padding: 8px 16px 18px; }
 .drawer > .note { margin-bottom: 14px; }
 
-/* --------------------------------------------------------------- forms */
+/* Forms */
 
 .group { margin-bottom: 32px; }
 .group > h2 { margin-bottom: 8px; }
@@ -284,7 +270,7 @@ input.inline {
 #edit-progress { margin-bottom: 14px; }
 #edit-error { margin-bottom: 14px; }
 
-/* ---------------------------------------------------- setup and unlock */
+/* Setup and unlock */
 
 #s-setup h2 { margin-bottom: 6px; }
 #s-setup > .stack, #s-setup > .field { margin-top: 18px; margin-bottom: 0; }
@@ -306,7 +292,7 @@ input.inline {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------------------------------------------------------------- home */
+/* Home */
 
 .today { margin: auto 0; padding: 32px 0; }
 .today .note { margin-top: 8px; }
@@ -315,7 +301,7 @@ input.inline {
 .banner { padding: 14px 16px; background: var(--sheet); border-radius: 12px; }
 .banner .row { gap: 20px; margin-top: 12px; }
 
-/* ------------------------------------------------- the character cells */
+/* The character cells */
 
 /* Sized so an answer fits one line: the space left after the gaps, shared
    between the cells, held between --min and --max. renderMask() supplies
@@ -356,13 +342,12 @@ input.inline {
 .mask.mark .chunk:nth-child(even) { background: none; }
 #setup-mark .chunk:first-child { padding-left: 0; }
 
-/* the shutter: single-axis, linear, no bounce */
 .mask .cell.reveal .glyph { animation: shutter-open var(--shutter) linear both; }
 .mask .cell.conceal .glyph { animation: shutter-shut var(--shutter) linear both; }
 @keyframes shutter-open { from { transform: scaleY(0.04); } to { transform: scaleY(1); } }
 @keyframes shutter-shut { from { transform: scaleY(1); } to { transform: scaleY(0.04); } }
 
-/* -------------------------------------------------------------- review */
+/* Review */
 
 #s-review { gap: 20px; }
 #s-review .bar { margin-bottom: 0; }
@@ -404,7 +389,7 @@ input.inline {
 .next-time { display: flex; flex-direction: column; gap: 8px; }
 .next-time p { font-size: 0.9375rem; color: var(--soft); }
 
-/* the button that moves you on stays under your thumb, however long the page is */
+/* Keeps the main button on screen when the page is long. */
 .dock {
   position: sticky; bottom: 0; margin-top: auto;
   display: flex; flex-direction: column; gap: 10px;
@@ -416,7 +401,7 @@ input.inline {
 #sum-list .value { font-weight: 600; color: var(--ink); }
 #sum-list .value.wrong { color: var(--stamp); }
 
-/* -------------------------------------------------------- group editor */
+/* Group editor */
 
 .chunk-editor {
   display: flex; flex-wrap: wrap; align-items: center;
@@ -445,7 +430,7 @@ input.inline {
 #chunk-typed .row { margin-top: 4px; }
 #chunk-typed summary { display: inline-block; }
 
-/* ----------------------------------------------------- toast and dialog */
+/* Toast and dialog */
 
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
@@ -467,7 +452,7 @@ input.inline {
 .modal-actions .btn { flex: 1; }
 .modal-actions.stacked { flex-direction: column-reverse; }
 
-/* ------------------------------------------------------ quality floor */
+/* Reduced motion and small screens */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

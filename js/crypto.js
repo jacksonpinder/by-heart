@@ -1,14 +1,11 @@
-// crypto.js — Web Crypto only. No DOM.
-//
-// Deliberately not implemented here: Argon2id. It is memory-hard and would be a
-// real upgrade over PBKDF2, but every route to it in a browser is a WASM blob —
-// i.e. a runtime dependency, which the brief rules out. PBKDF2-HMAC-SHA256 at
-// 600k+ iterations is native, and is the current OWASP floor. See README.
+// Argon2id would be stronger than PBKDF2, but browsers don't have it built in, so it
+// would mean shipping a WASM library. 600,000 is OWASP's minimum for PBKDF2-HMAC-SHA256:
+// https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
 
 import { WORDS } from './wordlist.js';
 
 export const MIN_ITERATIONS = 600000;
-const MAX_ITERATIONS = 2000000; // sanity ceiling: a fast desktop shouldn't set a count that makes an old phone crawl
+const MAX_ITERATIONS = 2000000; // so a fast desktop can't pick a count that makes an old phone crawl
 export const KDF_ALG = 'PBKDF2-SHA256';
 
 const enc = new TextEncoder();
@@ -37,7 +34,6 @@ async function importPassphrase(passphrase) {
   return crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey', 'deriveBits']);
 }
 
-/** Derives a non-extractable AES-GCM key. The key object can never be read back out. */
 export async function deriveKey(passphrase, saltBytes, iterations) {
   const base = await importPassphrase(passphrase);
   return crypto.subtle.deriveKey(
@@ -49,10 +45,7 @@ export async function deriveKey(passphrase, saltBytes, iterations) {
   );
 }
 
-/**
- * Time PBKDF2 on this device and pick a count that lands unlock near targetMs.
- * The wait is the feature; the floor is what makes it worth waiting for.
- */
+/** Times PBKDF2 on this device and picks a count that makes unlocking take about targetMs. */
 export async function benchmarkIterations(targetMs = 400, floor = MIN_ITERATIONS) {
   const probe = 200000;
   const base = await importPassphrase('benchmark');
@@ -64,9 +57,8 @@ export async function benchmarkIterations(targetMs = 400, floor = MIN_ITERATIONS
   return Math.min(MAX_ITERATIONS, Math.max(floor, scaled));
 }
 
-/** Fresh 96-bit IV on every single call. Never reused, never derived. */
 export async function encryptJSON(key, obj) {
-  const iv = randomBytes(12);
+  const iv = randomBytes(12); // AES-GCM breaks if an IV is ever reused with the same key
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify(obj)));
   return { iv: toBase64(iv), ct: toBase64(new Uint8Array(ct)) };
 }
@@ -78,7 +70,7 @@ export class BadPassphrase extends Error {
   }
 }
 
-/** A wrong key fails the GCM tag check and throws — it never returns garbage. */
+/** Throws BadPassphrase for a wrong key or a changed file, because the GCM tag check fails. */
 export async function decryptJSON(key, ivB64, ctB64) {
   let plain;
   try {
@@ -93,9 +85,7 @@ export async function decryptJSON(key, ivB64, ctB64) {
   return JSON.parse(dec.decode(plain));
 }
 
-/* ------------------------------------------------------------ passphrase */
-
-/** Uniform selection via rejection sampling — modulo bias is free to avoid. */
+/** Rejection sampling, because a plain modulo would favor some words when the list isn't a power of two. */
 function pickWord() {
   const n = WORDS.length;
   const limit = Math.floor(0x100000000 / n) * n;
@@ -112,7 +102,7 @@ export function generatePassphrase(words = 5) {
   return Array.from({ length: words }, pickWord).join(' ');
 }
 
-/** Rough guidance only, shown next to a user-chosen passphrase. */
+/** Rough advice for people who choose their own passphrase. */
 export function strengthNote(pass) {
   const len = pass.length;
   const classes =

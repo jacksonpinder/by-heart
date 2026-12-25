@@ -1,14 +1,9 @@
-// backup.js — export/import envelope and merge. No DOM.
-
 import { deriveKey, encryptJSON, decryptJSON, randomBytes, toBase64, fromBase64, MIN_ITERATIONS, KDF_ALG } from './crypto.js';
 import { SCHEMA_VERSION } from './logic.js';
 
 const BACKUP_VERSION = 1;
 
-/**
- * A backup carries its own salt and iteration count, so it stays openable even
- * if the app's local KDF parameters change later.
- */
+/** The file carries its own salt and iteration count, so it still opens if the app's change. */
 export async function buildBackup(state, passphrase, iterations = MIN_ITERATIONS) {
   const salt = randomBytes(16);
   const key = await deriveKey(passphrase, salt, iterations);
@@ -39,11 +34,7 @@ export async function parseBackup(fileObj, passphrase) {
   return state;
 }
 
-/**
- * Merge: the newer dueDate wins per card id, attempts are unioned.
- * Everything else on the winning card comes with it, so an edit made on the
- * device that reviewed most recently is the one that survives.
- */
+/** Keeps every attempt, and for each card the copy with the later dueDate, edits included. */
 export function mergeStates(current, incoming) {
   const byId = new Map();
   for (const c of current.cards) byId.set(c.id, c);

@@ -1,6 +1,5 @@
-// store.js — the only module that touches localStorage, and the only one that
-// ever holds plaintext. Plaintext lives in `state` and nowhere else; lock()
-// drops it along with the derived key.
+// The only module that uses localStorage or holds decrypted cards. lock() drops
+// both the cards and the key.
 
 import { deriveKey, encryptJSON, decryptJSON, randomBytes, toBase64, fromBase64, KDF_ALG } from './crypto.js';
 import { emptyState, migrateState, SCHEMA_VERSION } from './logic.js';
@@ -10,15 +9,12 @@ const META_KEY = 'bh.meta';
 
 const IDLE_LOCK_MS = 3 * 60 * 1000;
 
-let key = null;      // CryptoKey, non-extractable
-let state = null;    // decrypted plaintext — memory only
+let key = null;
+let state = null; // decrypted, in memory only
 let idleTimer = null;
 const lockListeners = new Set();
 
-/* ------------------------------------------------------------------ meta */
-// bh.meta is deliberately not secret: salt, iteration count, schema version,
-// last export date. None of it helps an attacker who doesn't have the passphrase.
-
+// Not secret: the salt, iteration count, schema version and last export date.
 export function readMeta() {
   try {
     return JSON.parse(localStorage.getItem(META_KEY)) || null;
@@ -38,8 +34,6 @@ export function hasVault() {
 export function isUnlocked() {
   return !!key && !!state;
 }
-
-/* ---------------------------------------------------------------- setup */
 
 export async function setup(passphrase, iterations) {
   const salt = randomBytes(16);
@@ -63,7 +57,7 @@ export async function unlock(passphrase) {
   if (!meta || !blob) throw new Error('No vault on this device.');
   const k = await deriveKey(passphrase, fromBase64(meta.salt), meta.iters);
   const { iv, ct } = JSON.parse(blob);
-  state = await decryptJSON(k, iv, ct); // throws BadPassphrase on a wrong key
+  state = await decryptJSON(k, iv, ct);
   key = k;
   migrateState(state);
   armIdleTimer();
@@ -93,7 +87,6 @@ export async function save() {
   localStorage.setItem(VAULT_KEY, JSON.stringify(blob));
 }
 
-/** Re-derives from a new passphrase and rewrites the vault under the new key. */
 export async function changePassphrase(newPassphrase, iterations) {
   if (!state) throw new Error('Locked.');
   const salt = randomBytes(16);
@@ -128,8 +121,6 @@ export function destroyEverything() {
   lock();
 }
 
-/* ------------------------------------------------------------- auto-lock */
-
 function armIdleTimer() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
@@ -137,15 +128,11 @@ function armIdleTimer() {
   }, IDLE_LOCK_MS);
 }
 
-/** Any real interaction pushes the idle deadline back. */
 function touch() {
   if (isUnlocked()) armIdleTimer();
 }
 
-/**
- * Locking on hide is the whole point: the realistic threat is someone holding
- * this phone while it is already unlocked.
- */
+/** Locks when the page is hidden, so handing over the phone doesn't hand over the cards. */
 export function installAutoLock() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') lock();

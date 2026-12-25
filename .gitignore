@@ -1,9 +1,7 @@
-# Nothing here is built, so there is very little to ignore.
 node_modules/
 .DS_Store
 .netlify/
 *.log
 
-# Never commit a vault export. These are encrypted, but they are also personal
-# and there is no reason for one to be in version control.
+# Backups are encrypted, but they're still personal.
 byheart-backup-*.json

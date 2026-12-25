@@ -63,7 +63,6 @@
 <section class="screen fill" id="s-unlock" hidden>
   <div class="unlock">
     <h1 class="visually-hidden" tabindex="-1">By Heart</h1>
-    <!-- the name, cued the way a card is: first letters only until you unlock it -->
     <div class="mask mark" id="unlock-mark" aria-hidden="true"></div>
     <div class="field">
       <label for="unlock-input">Passphrase</label>
@@ -118,7 +117,7 @@
   <button class="btn primary wide tall" id="empty-add" type="button" hidden>Add card</button>
 </section>
 
-<!-- review: everything sits at the top, because the keyboard owns the bottom half -->
+<!-- review: controls stay at the top, because the phone's keyboard covers the bottom half -->
 <section class="screen fill" id="s-review" hidden>
   <header class="bar">
     <button class="btn text" id="review-quit" type="button">End</button>
@@ -133,13 +132,13 @@
   <div class="mask" id="review-mask" role="img"></div>
   <p class="activity-note" id="activity-note" hidden></p>
 
-  <!-- learning step 0: the answer is fully visible; the work is encoding it -->
+  <!-- learning: write a memory aid for each group -->
   <div class="stack" id="act-anchor" hidden>
     <div class="aids-edit" id="anchor-fields"></div>
     <button class="btn primary wide" id="anchor-done" type="button">Continue</button>
   </div>
 
-  <!-- learning step 1-2: recognition and ordering, so the retrieval succeeds -->
+  <!-- learning: put the groups in order -->
   <div class="stack" id="act-assemble" hidden>
     <div class="slots" id="assemble-slots" role="group" aria-label="Your order"></div>
     <div class="tiles" id="assemble-tiles" role="group" aria-label="Groups to choose from"></div>
@@ -160,7 +159,7 @@
     </div>
   </div>
 
-  <!-- memory-aid probe: shown before feedback on roughly one review in four -->
+  <!-- memory-aid question, on about one review in four -->
   <div class="stack" id="mediator-probe" hidden>
     <label class="probe-q" id="probe-question" for="probe-input"></label>
     <input id="probe-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
@@ -174,7 +173,6 @@
     </div>
   </div>
 
-  <!-- mandatory feedback: no auto-advance, no dismissal except the button -->
   <div class="feedback" id="feedback" hidden role="alert">
     <p class="verdict" id="fb-verdict"></p>
     <div class="mask answer" id="fb-answer" role="img"></div>
@@ -368,8 +366,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<!-- passphrase prompts and confirmations. A native dialog keeps focus inside,
-     closes on Escape and hands focus back to whatever opened it. -->
 <dialog class="modal" id="modal" aria-labelledby="modal-title" aria-describedby="modal-body">
   <h2 id="modal-title"></h2>
   <p class="note" id="modal-body"></p>

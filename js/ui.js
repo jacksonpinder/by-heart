@@ -1,5 +1,3 @@
-// ui.js — screens and interaction. Everything that touches the DOM lives here.
-
 import * as logic from './logic.js';
 import * as store from './store.js';
 import { generatePassphrase, strengthNote, benchmarkIterations, BadPassphrase } from './crypto.js';
@@ -20,12 +18,11 @@ function show(name) {
   for (const s of SCREENS) $('s-' + s).hidden = s !== name;
   currentScreen = name;
   window.scrollTo(0, 0);
-  // Tell a screen reader where it landed, and start Tab from the top of the screen.
+  // So a screen reader announces the screen and Tab starts at the top.
   const heading = $('s-' + name).querySelector('h1');
   if (heading) heading.focus({ preventScroll: true });
 }
 
-/** One place for inline errors: '' clears the message, text shows it. */
 function setError(id, text = '') {
   $(id).textContent = text;
   $(id).hidden = !text;
@@ -41,7 +38,6 @@ function shortDate(iso) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, opts);
 }
 
-/** When a card comes up next, in words. */
 function dueIn(iso, today) {
   const days = logic.daysBetween(today, iso);
   if (days <= 0) return 'Due';
@@ -57,7 +53,7 @@ function toast(msg) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
-/* --------------------------------------------------------------- modal */
+// Modal
 
 let modalResolve = null;
 /** Resolves true for OK, 'alt' for the optional third button, false for cancel. */
@@ -88,13 +84,9 @@ function closeModal(value) {
   if (r) r(value);
 }
 
-/* ------------------------------------------------------- cue mask view */
+// Cue mask view
 
-/**
- * Renders the mask as fixed cells inside chunk groups. Passing `from` animates
- * the difference between two cue levels rather than repainting — this is the
- * one moment in the app worth animating.
- */
+/** Draws an answer as a row of cells. With `from`, animates the change from that cue level. */
 function renderMask(node, answer, pattern, level, { from = null, revealAll = false, cells: given = null, wrong = [] } = {}) {
   const cells = given
     ? given
@@ -125,7 +117,7 @@ function renderMask(node, answer, pattern, level, { from = null, revealAll = fal
           glyph.style.animationDelay = `${animated * 45}ms`;
           animated++;
           if (!c.shown) {
-            // keep the glyph visible while it shutters closed
+            // stay visible until the closing animation ends
             cell.classList.remove('hidden');
             glyph.addEventListener('animationend', () => cell.classList.add('hidden'), { once: true });
           }
@@ -137,7 +129,7 @@ function renderMask(node, answer, pattern, level, { from = null, revealAll = fal
   });
 }
 
-/** The mask read aloud: what each group shows and how many characters it hides. */
+/** The cells in words, for screen readers. */
 function describeCells(cells) {
   return cells.map((g, i) => {
     const seen = g.filter((c) => c.shown).map((c) => c.char).join(' ');
@@ -150,7 +142,7 @@ function describeCells(cells) {
 
 const NAME = ['ByHeart', [2, 5]];
 
-/* ============================================================== SETUP == */
+// Setup
 
 let setupMode = 'generated';
 let setupPhrase = '';
@@ -226,7 +218,7 @@ async function doSetup() {
   }
 }
 
-/* ============================================================= UNLOCK == */
+// Unlock
 
 function initUnlock() {
   $('unlock-go').onclick = doUnlock;
@@ -248,7 +240,7 @@ async function doUnlock() {
 
   $('unlock-go').disabled = true;
   $('unlock-spinner').hidden = false;
-  // yield a frame so the spinner paints before the main thread blocks on PBKDF2
+  // Let the spinner paint before PBKDF2 starts.
   await new Promise((r) => setTimeout(r, 30));
   try {
     await store.unlock(pass);
@@ -262,7 +254,7 @@ async function doUnlock() {
   }
 }
 
-/* =============================================================== HOME == */
+// Home
 
 let bannerDismissed = false;
 
@@ -271,8 +263,7 @@ function goHome() {
   const today = logic.todayISO();
   const { queue, rolled } = logic.buildQueue(st.cards, today, st.sessionCap);
 
-  // The headline is what this session actually asks of you, not the raw backlog.
-  // Showing the true total here is what made a normal day read as an emergency.
+  // Counts this session, not everything due, so a backlog doesn't look like today's work.
   const asked = queue.length;
   const next = logic.nextDueDate(st.cards, today);
   $('due-count').textContent = asked
@@ -286,7 +277,6 @@ function goHome() {
   $('due-note').textContent = note;
   $('due-note').hidden = !note;
   $('home-card-tally').textContent = st.cards.length ? `${st.cards.length}` : '';
-  // Filled only when there is something to start.
   $('home-start').textContent = asked ? 'Start review' : st.cards.length ? 'Practice' : 'Add card';
   $('home-start').classList.toggle('primary', !!asked || !st.cards.length);
 
@@ -341,7 +331,7 @@ function showEmpty() {
   show('empty');
 }
 
-/* ============================================================= REVIEW == */
+// Review
 
 let session = null;
 let turn = null;
@@ -352,7 +342,6 @@ function startSession(queue, { optional, rolled, seen = [] }) {
   nextCard();
 }
 
-/** "Keep going": the next capped batch, ranked fresh now that boxes have moved. */
 function continueSession() {
   const st = store.getState();
   const today = logic.todayISO();
@@ -395,7 +384,7 @@ function nextCard() {
   showCheck();
 }
 
-/** Step 0-2: the encoding half of a learning turn. The answer is on screen. */
+/** First half of a learning turn, with the answer or its groups on screen. */
 function showActivity() {
   const { card, activity } = turn;
   $('review-answer-area').hidden = true;
@@ -408,8 +397,7 @@ function showActivity() {
     renderMask($('review-mask'), card.answer, card.chunkPattern, 0, { revealAll: true });
     renderAidRows($('anchor-fields'), card.answer, card.chunkPattern, turn.anchorDraft = (card.mediators || []).slice());
   } else {
-    // The slots below already show the shape of the answer, so the cells step
-    // aside. Showing the answer here would make the ordering trivial.
+    // The cells would give the order away.
     $('review-mask').hidden = true;
     turn.assembleShown = false;
     $('assemble-undo').hidden = false;
@@ -424,7 +412,7 @@ function showActivity() {
   }
 }
 
-/** The retrieval half: a gap check, which is what actually gates advancement. */
+/** Typing the answer. This is the part that's scored. */
 function showCheck() {
   const { card, learning } = turn;
   $('act-anchor').hidden = true;
@@ -438,7 +426,7 @@ function showCheck() {
     renderMask($('review-mask'), card.answer, card.chunkPattern, 0, {
       cells: logic.gapCells(card.answer, card.chunkPattern, turn.gapHidden),
     });
-    // A hint would hand over the very chunk being tested.
+    // A hint would show the hidden group.
     $('review-hint').hidden = true;
   } else {
     $('activity-note').hidden = true;
@@ -501,7 +489,6 @@ function drawAssemble() {
 function initReview() {
   $('review-submit').onclick = submitAnswer;
 
-  // Anchor is encoding, not testing: it cannot be failed, it just has to be done.
   $('anchor-done').onclick = async () => {
     const { card } = turn;
     card.mediators = (turn.anchorDraft || []).map((m) => (m || '').trim());
@@ -522,8 +509,7 @@ function initReview() {
       toast('Right. Now from memory.');
       return showCheck();
     }
-    // Show the truth immediately rather than let a wrong order settle in. The
-    // miss is not scored — this half of the turn is still encoding.
+    // Show the right order straight away. This half of the turn isn't scored.
     turn.assembleShown = true;
     turn.assemblePicked = turn.assembleCorrect.map((c) => turn.assembleTiles.indexOf(c));
     drawAssemble();
@@ -546,7 +532,7 @@ function initReview() {
       $('review-hint-text').textContent = card.hint;
       $('review-hint-text').hidden = false;
     } else {
-      // No written hint on this card, so spend one more cue instead.
+      // No hint on this card, so show one more cue.
       const from = turn.cueLevel;
       const to = Math.min(card.chunkPattern.length, from + 1);
       turn.extraCue = to - from;
@@ -609,8 +595,6 @@ function openFeedback() {
   $('review-answer-area').hidden = true;
   $('mediator-probe').hidden = true;
 
-  // The question is over: the answer takes its place, and the cells come back
-  // below it as they will look next time.
   $('review-mask').hidden = true;
   $('activity-note').hidden = true;
 
@@ -628,7 +612,7 @@ function openFeedback() {
     for (const line of logic.describeDiff(diff)) mistakes.appendChild(el('li', null, line));
     const given = turn.answerGiven;
     if (given) {
-      // Set in the card's own groups when it fits them, so the two line up.
+      // Split into the card's groups when it fits, so it lines up with the answer.
       const grouped = !diff.lengthMismatch && card.format !== 'date' && card.format !== 'text';
       mistakes.appendChild(el('li', 'typed', `You typed ${grouped ? logic.formatAnswer(given, card.chunkPattern) : given}.`));
     }
@@ -666,7 +650,7 @@ function openFeedback() {
         ? `Next time: learning step ${learnStep + 1} of ${logic.LEARN_STEPS}.`
         : `Next time: back to learning step ${learnStep + 1} of ${logic.LEARN_STEPS}, with more help.`;
   } else {
-    // The signature moment: the clues fall away (or come back) in place.
+    // Includes the extra cue a hint showed, so the animation starts from what was on screen.
     const shown = Math.min(cap, turn.cueLevel + turn.extraCue);
     $('fb-cue').textContent = newCue === 0
       ? 'Next time: no clues.'
@@ -717,7 +701,7 @@ function commitTurn() {
   nextCard();
 }
 
-/* ============================================================ SUMMARY == */
+// Summary
 
 function showSummary() {
   const { results } = session;
@@ -742,7 +726,6 @@ function showSummary() {
   $('sum-note').textContent = note;
   $('sum-note').hidden = !note;
 
-  // Only a real session can continue: a practice run has nothing to advance to.
   const more = $('sum-more');
   more.hidden = session.optional || !rolled.length;
   more.onclick = continueSession;
@@ -764,7 +747,7 @@ function whatChanged(x, today) {
   return change ? `${change}, ${next}` : `N${next.slice(1)}`;
 }
 
-/* ============================================================== CARDS == */
+// Cards
 
 function showCards() {
   const st = store.getState();
@@ -773,8 +756,7 @@ function showCards() {
   list.textContent = '';
   $('cards-empty').hidden = st.cards.length > 0;
 
-  // Ranked the way a session ranks them, so this list is also the triage view:
-  // whatever sits at the top is what tomorrow will actually ask for.
+  // Same order a session picks them in.
   const sorted = st.cards
     .slice()
     .sort((a, b) => logic.urgency(b, today) - logic.urgency(a, today) || a.label.localeCompare(b.label));
@@ -817,7 +799,7 @@ function initCards() {
   $('cards-add-first').onclick = () => openEditor(null);
 }
 
-/* ============================================================= EDITOR == */
+// Editor
 
 let draft = null;
 
@@ -856,10 +838,6 @@ function openEditor(id) {
   show('edit');
 }
 
-/**
- * Priority ranks the session, it does not gate it. Saying so here is the whole
- * reassurance for demoting a card: nothing gets abandoned, it just waits.
- */
 function updatePriorityNote() {
   const notes = {
     2: 'Comes up first.',
@@ -869,11 +847,6 @@ function updatePriorityNote() {
   $('edit-priority-note').textContent = notes[$('edit-priority').value] || '';
 }
 
-/**
- * Confidence is the entry point on the spectrum, not a permanent label — saying
- * "not at all" again later is how you send a card you have lost back to the
- * start, which is why the note spells out that it resets progress.
- */
 function updateConfidenceNote() {
   const notes = {
     new: `Starts with the answer showing, then ${logic.LEARN_STEPS} short steps to typing it yourself.`,
@@ -935,7 +908,6 @@ function renderChunkEditor() {
   box.textContent = '';
   const ans = draft.answer;
 
-  // Grouping and memory aids mean nothing until there is an answer to split.
   $('edit-aids').hidden = !ans;
   $('chunk-help').hidden = !ans;
   $('chunk-typed').hidden = !ans;
@@ -1025,7 +997,6 @@ function initEditor() {
   $('edit-delete').onclick = deleteCard;
 }
 
-/** Save lives in the bar, so its errors show at the top and point at the field. */
 function editError(text, field) {
   setError('edit-error', text);
   window.scrollTo(0, 0);
@@ -1068,12 +1039,10 @@ async function saveCard() {
     card.mediators = draft.mediators;
     card.hint = draft.hint;
     card.priority = draft.priority;
-    // Only rewrite position when the answer actually changed it, so a pass
-    // through the editor to fix a typo does not silently reset progress.
+    // Fixing a typo in the name shouldn't reset progress.
     if (draft.confidence !== draft.origConfidence) card.learnStep = logic.learnStepFor(draft.confidence);
     if (rechunked || reanswered) card.cueLevel = logic.maxCueLevel(draft.pattern);
     else card.cueLevel = Math.min(card.cueLevel, logic.maxCueLevel(draft.pattern));
-    // (mediator carry-over already happened live in the editor via remapMediators)
   } else {
     st.cards.push(logic.newCard({
       label: draft.label,
@@ -1103,7 +1072,7 @@ async function deleteCard() {
   showCards();
 }
 
-/* =========================================================== SETTINGS == */
+// Settings
 
 function showSettings() {
   const st = store.getState();
@@ -1251,7 +1220,7 @@ async function doDelete() {
   location.reload();
 }
 
-/* ================================================================ INIT == */
+// Init
 
 export function initUI() {
   initSetup();

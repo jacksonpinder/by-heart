@@ -1,5 +1,4 @@
-// tests.js — plain assertions, no framework. Runs in the browser via
-// tests/index.html and in node via `node tests/run-node.mjs`.
+// Runs in Node with `node tests/run-node.mjs`, or in a browser at tests/index.html.
 
 import * as L from '../js/logic.js';
 import * as C from '../js/crypto.js';
@@ -51,8 +50,6 @@ const drawCues = (answer, pattern, level) => L.cueCells(answer, pattern, level)
   .map((chunk) => chunk.map((cell) => (cell.shown ? cell.char : '_')).join(''))
   .join('-');
 
-/* ==================================================== normalize & equals */
-
 export async function runAll() {
   describe('normalize');
 
@@ -82,8 +79,6 @@ export async function runAll() {
   ok('digits compare case-sensitively is moot but strict',
     !L.equals('123', '124', 'digits'));
 
-  /* ================================================================ diff */
-
   describe('diff');
 
   const dT = L.diff('123456789', '123465789');
@@ -109,8 +104,6 @@ export async function runAll() {
   ok('identical is correct', L.diff('123', '123').correct);
   eq('identical edit distance', L.diff('123', '123').editDistance, 0);
 
-  /* ============================================================ cueMask */
-
   describe('cues');
 
   eq('ssn level 3', drawCues('123456789', [3, 2, 4], 3), '1__-4_-6___');
@@ -129,17 +122,14 @@ export async function runAll() {
   eq('length-1 chunk masked below its level', drawCues('12345', [1, 4], 0), '_-____');
   eq('length-1 chunk in the middle', drawCues('12345', [2, 1, 2], 3), '1_-3-4_');
 
-  // An ISO date's own dashes are ordinary characters, so chunking on them puts a
-  // separator next to a separator. That is exactly why dates default to no
-  // chunking — the format already carries its structure.
+  // A date's dashes are part of the answer, so splitting there puts two dashes together.
+  // That's why dates start as one group.
   eq('date chunked by parts', drawCues('1990-05-01', [4, 1, 2, 1, 2], 5), '1___---0_---0_');
   eq('date chunked around the dashes', drawCues('1990-05-01', [5, 3, 2], 2), '1____-0__-__');
   eq('date default single chunk', drawCues('1990-05-01', [10], 0), '__________');
 
   eq('formatAnswer inserts separators', L.formatAnswer('123456789', [3, 2, 4]), '123-45-6789');
   eq('cueCells shape matches pattern', L.cueCells('12345', [2, 3], 1).map((c) => c.length), [2, 3]);
-
-  /* ====================================================== chunk editing */
 
   describe('chunk editing');
 
@@ -174,8 +164,6 @@ export async function runAll() {
   eq('mediators fully survive an identity re-chunk',
     L.remapMediators([3, 2, 4], [3, 2, 4], ['a', 'b', 'c']), ['a', 'b', 'c']);
 
-  /* =============================================================== fade */
-
   describe('fade rule');
 
   eq('correct with no hint fades down', L.applyFade(3, [3, 2, 4], true, false), 2);
@@ -185,14 +173,12 @@ export async function runAll() {
   eq('correct with a hint ratchets up', L.applyFade(1, [3, 2, 4], true, true), 2);
   eq('single-chunk card never gains a cue', L.applyFade(0, [9], false, false), 0);
 
-  /* ========================================================== scheduler */
-
   describe('scheduler');
 
   const T = '2026-03-01';
   eq('box intervals', L.BOX_INTERVALS[1] + '/' + L.BOX_INTERVALS[6], '1/30');
 
-  // full matrix: correct/incorrect x cue level 0/non-zero
+  // Every combination of correct/incorrect x cue level 0/non-zero
   const s1 = L.nextSchedule({ box: 2 }, true, 0, T);
   eq('correct at cue 0 advances a box', s1.box, 3);
   eq('correct at cue 0 uses the new interval', s1.dueDate, '2026-03-05');
@@ -213,8 +199,6 @@ export async function runAll() {
   eq('box 6 is the ceiling', L.nextSchedule({ box: 6 }, true, 0, T).box, 6);
   eq('box 6 interval is a month', L.nextSchedule({ box: 6 }, true, 0, T).dueDate, '2026-03-31');
   eq('hint blocks the advance at cue 0', L.nextSchedule({ box: 2 }, true, 0, T, true).box, 2);
-
-  /* ============================================================== queue */
 
   describe('queue');
 
@@ -247,8 +231,6 @@ export async function runAll() {
 
   eq('practice set draws the closest cards', L.practiceSet([deck[4]], today, 1, seeded(1))[0].id, 'e');
 
-  /* =========================================================== priority */
-
   describe('priority');
 
   eq('a card without a priority reads as normal', L.cardPriority({}), L.PRIORITY.NORMAL);
@@ -265,8 +247,8 @@ export async function runAll() {
   eq('high priority takes the only slot', L.buildQueue(mixed, today, 1, seeded(3)).queue[0].id, 'hi');
   eq('low priority is the one left out', L.buildQueue(mixed, today, 2, seeded(3)).rolled.map((c) => c.id), ['lo']);
 
-  // ...but neglect eventually outranks it, which is the anti-starvation promise.
-  // One tier is worth exactly PRIORITY_DAYS of neglect, so 14 days ties and 15 wins.
+  // ...but a card that's overdue long enough goes first. One level is worth exactly
+  // PRIORITY_DAYS, so 14 days ties and 15 wins.
   eq('a low card exactly two weeks overdue ties a same-day normal',
     L.urgency(card({ dueDate: '2026-02-24', priority: L.PRIORITY.LOW }), today),
     L.urgency(card({ dueDate: today, priority: L.PRIORITY.NORMAL }), today));
@@ -290,8 +272,6 @@ export async function runAll() {
   const batch = L.nextBatch(deck, today, 2, ['a', 'b'], seeded(5));
   eq('next batch skips what was already seen', batch.queue.map((c) => c.id).sort(), ['c', 'd']);
   eq('next batch is empty once everything is seen', L.nextBatch(deck, today, 5, ['a', 'b', 'c', 'd'], seeded(5)).queue.length, 0);
-
-  /* =========================================================== learning */
 
   describe('learning');
 
@@ -361,8 +341,6 @@ export async function runAll() {
     L.urgency(card({ dueDate: today, priority: L.PRIORITY.HIGH }), today) >
     L.urgency(card({ dueDate: today, priority: L.PRIORITY.LOW, learnStep: 0 }), today));
 
-  /* ========================================================== migration */
-
   describe('migration');
 
   const old = { schemaVersion: 1, cards: [{ id: 'z', dueDate: today }], attempts: [] };
@@ -379,7 +357,7 @@ export async function runAll() {
     L.migrateState(L.migrateState({ cards: [{ id: 'z', priority: L.PRIORITY.HIGH }] })).cards[0].priority, L.PRIORITY.HIGH);
   eq('migration tolerates an empty state', L.migrateState({}).cards.length, 0);
 
-  // optional practice must not touch scheduling
+  // Practice must not touch scheduling.
   const before = card({ box: 3, cueLevel: 2, dueDate: '2026-04-01' });
   const opt = L.applyAttempt(before, { correct: true, optional: true }, today, 'T1');
   eq('practice leaves the box alone', opt.card.box, 3);
@@ -398,8 +376,6 @@ export async function runAll() {
   eq('a cold correct advances the box', cold.card.box, 4);
   ok('a cold correct reports the advance', cold.advanced);
 
-  /* =============================================================== hint */
-
   describe('hint validation');
 
   eq('clean hint passes', L.hintWarnings('the rowing chair one', '123456789', [3, 2, 4]).length, 0);
@@ -407,8 +383,6 @@ export async function runAll() {
   ok('chunk leak warns', L.hintWarnings('think of 45 across', '123456789', [3, 2, 4]).length > 0);
   eq('unrelated digits pass', L.hintWarnings('rule of 3 things', '456789', [3, 3]).length, 0);
   eq('empty hint passes', L.hintWarnings('', '123456789', [3, 2, 4]).length, 0);
-
-  /* ============================================================= crypto */
 
   describe('crypto');
 
@@ -435,8 +409,6 @@ export async function runAll() {
   ok('generated passphrase has five words', C.generatePassphrase(5).split(' ').length === 5);
   ok('generated passphrases differ', C.generatePassphrase(5) !== C.generatePassphrase(5));
   eq('the word list has 4096 different words, 12 bits each', new Set(WORDS).size, 4096);
-
-  /* ============================================================= backup */
 
   describe('backup');
 
@@ -479,8 +451,6 @@ export async function runAll() {
   const idempotent = mergeStates(merged, merged);
   eq('merging the same state twice does not duplicate attempts', idempotent.attempts.length, 2);
   eq('merging the same state twice does not duplicate cards', idempotent.cards.length, 3);
-
-  /* ============================================================== dates */
 
   describe('date arithmetic');
 
