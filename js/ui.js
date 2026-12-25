@@ -1245,6 +1245,8 @@ export function initUI() {
   $('modal-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('modal-ok').click(); });
 
   store.onLock(() => {
+    // Leaving the page locks it, even during setup, when there's nothing to unlock yet.
+    if (!store.hasVault()) return;
     session = null;
     turn = null;
     draft = null;
