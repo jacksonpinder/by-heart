@@ -22,6 +22,8 @@ const SHELL = [
   './icons/apple-touch-icon.png',
 ];
 
+const APP_PAGES = ['./', './index.html'].map((page) => new URL(page, self.location).pathname);
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())
@@ -40,7 +42,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
 
-  if (e.request.mode === 'navigate') {
+  if (e.request.mode === 'navigate' && APP_PAGES.includes(url.pathname)) {
     e.respondWith(caches.match('./index.html').then((r) => r || fetch(e.request)));
     return;
   }

@@ -23,9 +23,13 @@ With Node 22.7 or later:
 node tests/run-node.mjs
 ```
 
-They cover `logic.js`, `crypto.js`, `backup.js` and parts of `store.js`. The screens have no automated tests, so try your
-change in a browser. You can also run the tests in a browser at <http://localhost:8000/tests/>. Use a
-private window, because once you've opened the app its offline cache answers that address too.
+They cover `logic.js`, `crypto.js`, `backup.js` and parts of `store.js`. All but the `store.js` ones
+also run in a browser at <http://localhost:8000/tests/>. The screens have no automated tests, so try
+your change by hand.
+
+The offline cache works on localhost too, so a browser that has opened the app keeps running the old
+code after you change it. Use a new private window each time, or turn on **Bypass for network** under
+**Application > Service workers** in Chrome's developer tools.
 
 ## Before you publish
 
