@@ -3,7 +3,7 @@
 //
 // Bump CACHE whenever a file in SHELL changes, or people keep getting the old one.
 
-const CACHE = 'byheart-shell-v4';
+const CACHE = 'byheart-shell-v5';
 
 const SHELL = [
   './',
