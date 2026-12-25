@@ -214,7 +214,10 @@ function showSetup() {
   show('setup');
 }
 
+let timesLocked = 0;
+
 async function doSetup() {
+  const lockedBefore = timesLocked;
   setError('setup-error');
   const pass = setupMode === 'generated' ? setupPhrase : $('setup-input').value;
   const confirm = $('setup-confirm').value;
@@ -232,6 +235,7 @@ async function doSetup() {
     $('setup-confirm').value = '';
     $('setup-input').value = '';
     setupPhrase = '';
+    if (timesLocked !== lockedBefore) return store.lock(); // they left while it was being set
     goHome();
   } catch (e) {
     setError('setup-error', `Couldn't set the passphrase: ${e.message}`);
@@ -259,6 +263,7 @@ function showUnlock() {
 
 async function doUnlock() {
   const pass = $('unlock-input').value;
+  const lockedBefore = timesLocked;
   setError('unlock-error');
   if (!pass) return setError('unlock-error', 'Enter your passphrase.');
 
@@ -268,6 +273,7 @@ async function doUnlock() {
   await new Promise((r) => setTimeout(r, 30));
   try {
     await store.unlock(pass);
+    if (timesLocked !== lockedBefore) return store.lock(); // they left while it was opening
     $('unlock-input').value = '';
     goHome();
     if (fileToImport) {
@@ -1279,6 +1285,7 @@ export function initUI() {
   $('modal-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('modal-ok').click(); });
 
   store.onLock(() => {
+    timesLocked += 1;
     // Leaving the page locks it, even during setup, when there's nothing to unlock yet.
     if (!store.hasVault()) return;
     session = null;
