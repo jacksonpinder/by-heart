@@ -1236,15 +1236,18 @@ async function doChangePassphrase() {
   if (newPass.length < 8) return setError('settings-pass-error', 'Use at least 8 characters.');
   if (newPass !== confirm) return setError('settings-pass-error', "The two don't match.");
 
-  const meta = store.readMeta();
+  $('settings-changepass').disabled = true;
   try {
-    await store.changePassphrase(newPass, meta.iters);
+    await store.changePassphrase(newPass, store.readMeta().iters);
     $('settings-newpass').value = '';
     $('settings-newpass2').value = '';
     $('settings-pass').open = false;
     toast('Passphrase changed.');
   } catch (e) {
-    setError('settings-pass-error', `Couldn't change it: ${e.message}`);
+    if (store.isUnlocked()) setError('settings-pass-error', `Couldn't change it: ${e.message}`);
+    else setError('unlock-error', 'The app locked before your passphrase changed. Use your old one.');
+  } finally {
+    $('settings-changepass').disabled = false;
   }
 }
 

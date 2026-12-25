@@ -9,7 +9,8 @@ const META_KEY = 'bh.meta';
 
 const IDLE_LOCK_MS = 3 * 60 * 1000;
 
-let key = null;
+let key = null; // { aes, salt, iters }: the AES key, and what it was derived with
+let retiredKey = null; // the key before the last passphrase change
 let state = null; // decrypted, in memory only
 let idleTimer = null;
 const lockListeners = new Set();
@@ -27,6 +28,15 @@ function writeMeta(meta) {
   localStorage.setItem(META_KEY, JSON.stringify(meta));
 }
 
+async function makeKey(passphrase, salt, iters) {
+  return { aes: await deriveKey(passphrase, fromBase64(salt), iters), salt, iters };
+}
+
+/** The salt goes in with the cards, so one write changes both and they can't get out of step. */
+async function encryptState({ aes, salt, iters }) {
+  return JSON.stringify({ ...await encryptJSON(aes, state), salt, iters });
+}
+
 export function hasVault() {
   return !!localStorage.getItem(VAULT_KEY) && !!readMeta();
 }
@@ -36,12 +46,11 @@ export function isUnlocked() {
 }
 
 export async function setup(passphrase, iterations) {
-  const salt = randomBytes(16);
-  key = await deriveKey(passphrase, salt, iterations);
+  key = await makeKey(passphrase, toBase64(randomBytes(16)), iterations);
   state = emptyState();
   writeMeta({
     kdf: KDF_ALG,
-    salt: toBase64(salt),
+    salt: key.salt,
     iters: iterations,
     schemaVersion: SCHEMA_VERSION,
     lastExportAt: null,
@@ -56,9 +65,10 @@ export async function openVault(passphrase) {
   const meta = readMeta();
   const blob = localStorage.getItem(VAULT_KEY);
   if (!meta || !blob) throw new Error('No vault on this device.');
-  const vaultKey = await deriveKey(passphrase, fromBase64(meta.salt), meta.iters);
-  const { iv, ct } = JSON.parse(blob);
-  return { vaultKey, vaultState: await decryptJSON(vaultKey, iv, ct) };
+  // Vaults saved by older versions have their salt and iteration count only in the meta.
+  const { iv, ct, salt = meta.salt, iters = meta.iters } = JSON.parse(blob);
+  const vaultKey = await makeKey(passphrase, salt, iters);
+  return { vaultKey, vaultState: await decryptJSON(vaultKey.aes, iv, ct) };
 }
 
 export async function unlock(passphrase) {
@@ -89,19 +99,32 @@ export function getState() {
 
 export async function save() {
   if (!key || !state) throw new Error('Locked.');
-  const blob = await encryptJSON(key, state);
-  localStorage.setItem(VAULT_KEY, JSON.stringify(blob));
+  const saveKey = key;
+  const vault = await encryptState(saveKey);
+  // If the passphrase changed meanwhile, changePassphrase has saved this too, with the new key.
+  if (saveKey !== retiredKey) localStorage.setItem(VAULT_KEY, vault);
 }
 
+/** If the app locks before this finishes, it throws and the old passphrase still works. */
 export async function changePassphrase(newPassphrase, iterations) {
-  if (!state) throw new Error('Locked.');
-  const salt = randomBytes(16);
-  const k = await deriveKey(newPassphrase, salt, iterations);
-  const blob = await encryptJSON(k, state);
-  localStorage.setItem(VAULT_KEY, JSON.stringify(blob));
-  const meta = readMeta() || {};
-  writeMeta({ ...meta, kdf: KDF_ALG, salt: toBase64(salt), iters: iterations, schemaVersion: SCHEMA_VERSION });
-  key = k;
+  const oldKey = key;
+  const stopIfLocked = () => {
+    if (key !== oldKey) throw new Error('The app locked first.');
+  };
+
+  await save(); // an older version's vault needs its salt beside it before the meta changes
+  const newKey = await makeKey(newPassphrase, toBase64(randomBytes(16)), iterations);
+  stopIfLocked();
+  const vault = await encryptState(newKey);
+  stopIfLocked();
+
+  // Older versions of the app read the salt from the meta, so keep it right there too. The vault
+  // goes last: until it's written, the old one still opens.
+  writeMeta({ ...readMeta(), kdf: KDF_ALG, salt: newKey.salt, iters: iterations, schemaVersion: SCHEMA_VERSION });
+  localStorage.setItem(VAULT_KEY, vault);
+  key = newKey;
+  retiredKey = oldKey;
+  await save(); // anything that changed while the vault was being encrypted
 }
 
 export async function replaceState(next) {
