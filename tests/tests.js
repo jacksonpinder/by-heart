@@ -440,19 +440,34 @@ export async function runAll() {
   const local = {
     schemaVersion: 1,
     cards: [card({ id: 'a', dueDate: '2026-03-05', box: 4 }), card({ id: 'z', dueDate: '2026-03-01' })],
-    attempts: [{ cardId: 'z', ts: '2026-03-02T10:00:00.000Z', correct: false }],
+    attempts: [
+      { cardId: 'a', ts: '2026-03-03T10:00:00.000Z', correct: true },
+      { cardId: 'z', ts: '2026-03-02T10:00:00.000Z', correct: false },
+    ],
     lastExportAt: null,
     sessionCap: 20,
   };
   const merged = mergeStates(local, restored);
   eq('merge unions the card ids', merged.cards.map((c) => c.id).sort(), ['a', 'b', 'z']);
-  eq('merge takes the newer due date', merged.cards.find((c) => c.id === 'a').dueDate, '2026-03-05');
+  eq('merge keeps the copy reviewed last', merged.cards.find((c) => c.id === 'a').dueDate, '2026-03-05');
   eq('merge keeps the winning card whole', merged.cards.find((c) => c.id === 'a').box, 4);
-  eq('merge unions the attempts', merged.attempts.length, 2);
+  eq('merge unions the attempts', merged.attempts.length, 3);
   eq('merge keeps local settings', merged.sessionCap, 20);
 
+  // A card missed since the backup is due sooner than the backup's copy.
+  const deviceWith = (box, dueDate, ...attempts) => ({ ...local, cards: [card({ box, dueDate })], attempts });
+  const reviewed = (ts, over) => ({ cardId: 'c1', ts, correct: true, optional: false, ...over });
+  const missedToday = deviceWith(1, '2026-03-11', reviewed('2026-02-24'), reviewed('2026-03-10'));
+  const oldBackup = deviceWith(6, '2026-03-26', reviewed('2026-02-24'));
+  eq('an old backup does not undo a recent miss', mergeStates(missedToday, oldBackup).cards[0].box, 1);
+  eq('a backup with newer reviews wins', mergeStates(oldBackup, missedToday).cards[0].box, 1);
+  eq('practice does not count as a review',
+    mergeStates(oldBackup, deviceWith(2, '2026-03-20', reviewed('2026-03-09', { optional: true }))).cards[0].box, 6);
+  eq('with no newer review, this device wins',
+    mergeStates(deviceWith(3, '2026-03-01'), deviceWith(5, '2026-04-01')).cards[0].box, 3);
+
   const idempotent = mergeStates(merged, merged);
-  eq('merging the same state twice does not duplicate attempts', idempotent.attempts.length, 2);
+  eq('merging the same state twice does not duplicate attempts', idempotent.attempts.length, 3);
   eq('merging the same state twice does not duplicate cards', idempotent.cards.length, 3);
 
   describe('date arithmetic');

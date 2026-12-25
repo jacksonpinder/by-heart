@@ -34,7 +34,8 @@ stored unencrypted. They don't help anyone without the passphrase.
 **Settings > Back up now** saves a file named like `byheart-backup-2026-03-10.json`. Keep it somewhere
 other than your device. The app reminds you when the last one is more than a week old.
 
-To restore, use **Settings > Import backup**. **Merge** adds the backup's cards to yours, and when both
-have the same card it keeps the one with the later due date. **Replace** erases your cards first.
+To restore, use **Settings > Import backup**. **Merge** adds the backup's cards to yours. When both
+have the same card, it keeps the one you reviewed most recently, or the one on your device if neither
+is newer. **Replace** erases your cards first.
 
 A backup opens with the passphrase it was made with, even if you've changed yours since.

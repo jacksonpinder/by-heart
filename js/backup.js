@@ -34,14 +34,27 @@ export async function parseBackup(fileObj, passphrase) {
   return state;
 }
 
-/** Keeps every attempt, and for each card the copy with the later dueDate, edits included. */
+/** When each card was last reviewed. Practice doesn't count, because it doesn't change the card. */
+function lastReviews(attempts) {
+  const latest = new Map();
+  for (const a of attempts) {
+    if (!a.optional && a.ts > (latest.get(a.cardId) || '')) latest.set(a.cardId, a.ts);
+  }
+  return latest;
+}
+
+/**
+ * Keeps every attempt. When both have a card, keeps the copy reviewed last, or the one on
+ * this device if neither is newer.
+ */
 export function mergeStates(current, incoming) {
+  const currentReviews = lastReviews(current.attempts);
+  const incomingReviews = lastReviews(incoming.attempts);
   const byId = new Map();
   for (const c of current.cards) byId.set(c.id, c);
   for (const c of incoming.cards) {
-    const mine = byId.get(c.id);
-    if (!mine) byId.set(c.id, c);
-    else if (c.dueDate > mine.dueDate) byId.set(c.id, c);
+    const newer = (incomingReviews.get(c.id) || '') > (currentReviews.get(c.id) || '');
+    if (!byId.has(c.id) || newer) byId.set(c.id, c);
   }
 
   const seen = new Set();
