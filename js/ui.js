@@ -567,7 +567,7 @@ function submitAnswer() {
   setError('review-error');
   turn.answerGiven = norm || '';
   turn.correct = logic.equals(turn.answerGiven, card.answer, card.format);
-  turn.diff = logic.diff(card.answer, turn.answerGiven);
+  turn.diff = logic.diff(card.answer, turn.answerGiven, card.format);
 
   const mediatorIndex = logic.shouldTestMediator(card);
   if (mediatorIndex !== null) {

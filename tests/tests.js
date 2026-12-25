@@ -102,6 +102,9 @@ export async function runAll() {
   ok('length mismatch described', L.describeDiff(dLen)[0].includes('8 characters'));
 
   ok('identical is correct', L.diff('123', '123').correct);
+  const dCase = L.diff('Blue Ridge', 'blue ridge', 'text');
+  ok('capitals in text are not mistakes', dCase.correct && dCase.substitutions.length === 0);
+  eq('only the real mistake in text is marked', L.diff('Blue Ridge', 'blue ridgf', 'text').substitutions, [10]);
   eq('identical edit distance', L.diff('123', '123').editDistance, 0);
 
   describe('cues');

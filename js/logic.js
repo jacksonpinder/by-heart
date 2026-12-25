@@ -214,7 +214,11 @@ export function editDistance(a, b) {
 }
 
 /** Finds wrong and swapped characters when the lengths match. Positions start at 1. */
-export function diff(expected, actual) {
+export function diff(expected, actual, format) {
+  if (format === 'text') { // equals() ignores capitals in text, so this has to as well
+    expected = expected.toLowerCase();
+    actual = actual.toLowerCase();
+  }
   const correct = expected === actual;
   const base = {
     correct,
