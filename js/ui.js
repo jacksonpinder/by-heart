@@ -252,6 +252,7 @@ function showUnlock() {
   $('unlock-input').value = '';
   setError('unlock-error');
   $('unlock-spinner').hidden = true;
+  $('unlock-import').hidden = !fileToImport;
   renderMask($('unlock-mark'), ...NAME, 2);
   show('unlock');
 }
@@ -269,6 +270,10 @@ async function doUnlock() {
     await store.unlock(pass);
     $('unlock-input').value = '';
     goHome();
+    if (fileToImport) {
+      showSettings();
+      importBackup(fileToImport);
+    }
   } catch (e) {
     setError('unlock-error', e instanceof BadPassphrase ? "That passphrase doesn't match. Try again." : e.message);
   } finally {
@@ -1116,7 +1121,7 @@ function initSettings() {
   $('settings-back').onclick = goHome;
   $('settings-export').onclick = doExport;
   $('settings-import').onclick = () => $('import-file').click();
-  $('import-file').onchange = doImport;
+  $('import-file').onchange = chooseBackup;
   $('settings-lock').onclick = () => store.lock();
 
   $('settings-cap').onchange = async () => {
@@ -1167,10 +1172,18 @@ async function doExport() {
   }
 }
 
-async function doImport(ev) {
+let fileToImport = null;
+
+function chooseBackup(ev) {
   const file = ev.target.files && ev.target.files[0];
   ev.target.value = '';
-  if (!file) return;
+  if (file) importBackup(file);
+}
+
+async function importBackup(file) {
+  // Some phones hide the page while you pick a file, and that locks the app.
+  fileToImport = store.isUnlocked() ? null : file;
+  if (fileToImport) return showUnlock();
   setError('settings-import-error');
 
   let parsed;
@@ -1194,6 +1207,7 @@ async function doImport(ev) {
   } catch (e) {
     return setError('settings-import-error', e instanceof BadPassphrase ? "That passphrase doesn't open this backup." : e.message);
   }
+  if (!store.isUnlocked()) return importBackup(file);
 
   const mode = await ask({
     title: `Import ${plural(incoming.cards.length, 'card')}?`,
