@@ -5,7 +5,7 @@
 // i.e. a runtime dependency, which the brief rules out. PBKDF2-HMAC-SHA256 at
 // 600k+ iterations is native, and is the current OWASP floor. See README.
 
-import { WORDS, BITS_PER_WORD } from './wordlist.js';
+import { WORDS } from './wordlist.js';
 
 export const MIN_ITERATIONS = 600000;
 const MAX_ITERATIONS = 2000000; // sanity ceiling: a fast desktop shouldn't set a count that makes an old phone crawl
@@ -90,11 +90,7 @@ export async function decryptJSON(key, ivB64, ctB64) {
   } catch {
     throw new BadPassphrase();
   }
-  try {
-    return JSON.parse(dec.decode(plain));
-  } catch {
-    throw new BadPassphrase();
-  }
+  return JSON.parse(dec.decode(plain));
 }
 
 /* ------------------------------------------------------------ passphrase */
@@ -116,10 +112,6 @@ export function generatePassphrase(words = 5) {
   return Array.from({ length: words }, pickWord).join(' ');
 }
 
-export function passphraseBits(words = 5) {
-  return Math.round(words * BITS_PER_WORD);
-}
-
 /** Rough guidance only, shown next to a user-chosen passphrase. */
 export function strengthNote(pass) {
   const len = pass.length;
@@ -127,7 +119,7 @@ export function strengthNote(pass) {
     (/[a-z]/.test(pass) ? 1 : 0) + (/[A-Z]/.test(pass) ? 1 : 0) +
     (/[0-9]/.test(pass) ? 1 : 0) + (/[^a-z0-9]/i.test(pass) ? 1 : 0);
   const wordCount = pass.trim().split(/\s+/).filter(Boolean).length;
-  if (len < 12) return { level: 'weak', text: 'Short. Use at least four words or twelve characters.' };
-  if (wordCount >= 4 || (len >= 16 && classes >= 3)) return { level: 'ok', text: 'Long enough. Write it down somewhere physical.' };
-  return { level: 'thin', text: 'Workable, but longer is better. Length beats symbols.' };
+  if (len < 12) return 'Short. Use at least four words or twelve characters.';
+  if (wordCount >= 4 || (len >= 16 && classes >= 3)) return 'Long enough. Write it down somewhere physical.';
+  return 'Workable, but longer is better. Length beats symbols.';
 }

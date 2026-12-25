@@ -1,9 +1,9 @@
 // backup.js — export/import envelope and merge. No DOM.
 
-import { deriveKey, encryptJSON, decryptJSON, randomBytes, toBase64, fromBase64, MIN_ITERATIONS, KDF_ALG, BadPassphrase } from './crypto.js';
+import { deriveKey, encryptJSON, decryptJSON, randomBytes, toBase64, fromBase64, MIN_ITERATIONS, KDF_ALG } from './crypto.js';
 import { SCHEMA_VERSION } from './logic.js';
 
-export const BACKUP_VERSION = 1;
+const BACKUP_VERSION = 1;
 
 /**
  * A backup carries its own salt and iteration count, so it stays openable even
@@ -73,5 +73,3 @@ export function mergeStates(current, incoming) {
     sessionCap: current.sessionCap ?? incoming.sessionCap ?? 15,
   };
 }
-
-export { BadPassphrase };

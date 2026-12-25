@@ -2,13 +2,13 @@
 // ever holds plaintext. Plaintext lives in `state` and nowhere else; lock()
 // drops it along with the derived key.
 
-import { deriveKey, encryptJSON, decryptJSON, randomBytes, toBase64, fromBase64, KDF_ALG, BadPassphrase } from './crypto.js';
+import { deriveKey, encryptJSON, decryptJSON, randomBytes, toBase64, fromBase64, KDF_ALG } from './crypto.js';
 import { emptyState, migrateState, SCHEMA_VERSION } from './logic.js';
 
 const VAULT_KEY = 'bh.vault';
 const META_KEY = 'bh.meta';
 
-export const IDLE_LOCK_MS = 3 * 60 * 1000;
+const IDLE_LOCK_MS = 3 * 60 * 1000;
 
 let key = null;      // CryptoKey, non-extractable
 let state = null;    // decrypted plaintext — memory only
@@ -80,7 +80,6 @@ export function lock() {
 
 export function onLock(cb) {
   lockListeners.add(cb);
-  return () => lockListeners.delete(cb);
 }
 
 export function getState() {
@@ -139,7 +138,7 @@ function armIdleTimer() {
 }
 
 /** Any real interaction pushes the idle deadline back. */
-export function touch() {
+function touch() {
   if (isUnlocked()) armIdleTimer();
 }
 
@@ -156,5 +155,3 @@ export function installAutoLock() {
     window.addEventListener(ev, touch, { passive: true });
   }
 }
-
-export { BadPassphrase };

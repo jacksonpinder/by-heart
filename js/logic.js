@@ -40,7 +40,7 @@ function expandYear(yy) {
 }
 
 /** Parse the obvious human input forms into ISO 8601. Returns null if unparseable. */
-export function parseDate(input) {
+function parseDate(input) {
   const s = String(input).trim().toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ');
   if (!s) return null;
 
@@ -75,8 +75,6 @@ export function parseDate(input) {
 
 /* ----------------------------------------------------- normalize & compare */
 
-export const FORMATS = ['digits', 'alphanumeric', 'date', 'text'];
-
 /**
  * Reduce input to its canonical stored form.
  * Returns null when a date can't be parsed; callers treat that as invalid input.
@@ -107,10 +105,10 @@ export function equals(a, b, format) {
 /* -------------------------------------------------------------- chunking */
 
 export const PRESETS = Object.freeze([
-  { id: 'ssn', label: 'SSN', pattern: [3, 2, 4] },
-  { id: 'phone', label: 'Phone', pattern: [3, 3, 4] },
-  { id: 'card', label: 'Card', pattern: [4, 4, 4, 4] },
-  { id: 'none', label: 'None', pattern: null }, // null => single chunk of full length
+  { id: 'ssn', pattern: [3, 2, 4] },
+  { id: 'phone', pattern: [3, 3, 4] },
+  { id: 'card', pattern: [4, 4, 4, 4] },
+  { id: 'none', pattern: null }, // one chunk, however long the answer is
 ]);
 
 export function presetPattern(id, length) {
@@ -145,7 +143,7 @@ export function chunksOf(answer, pattern) {
 }
 
 /** Character offsets of each chunk, used to tell which boundaries moved. */
-export function chunkSpans(pattern) {
+function chunkSpans(pattern) {
   const out = [];
   let i = 0;
   for (const n of pattern) {
@@ -190,14 +188,6 @@ export function maxCueLevel(pattern) {
  * Level n means "the first n chunks show their initial character".
  * Support drops from the end backward, so the last chunk is the first to go dark.
  */
-export function cueMask(answer, pattern, level, { mask = '_', sep = '-' } = {}) {
-  const chunks = chunksOf(answer, pattern);
-  return chunks
-    .map((c, i) => (i < level ? c[0] + mask.repeat(Math.max(0, c.length - 1)) : mask.repeat(c.length)))
-    .join(sep);
-}
-
-/** Same thing as data, for the animated cell-by-cell renderer. */
 export function cueCells(answer, pattern, level) {
   return chunksOf(answer, pattern).map((c, i) =>
     [...c].map((ch, j) => ({ char: ch, shown: i < level && j === 0 }))
@@ -321,13 +311,13 @@ export const MAX_BOX = 6;
  */
 export function nextSchedule({ box }, correct, attemptCueLevel, today, hintUsed = false) {
   if (!correct) {
-    return { box: 1, dueDate: addDays(today, BOX_INTERVALS[1]), advanced: false, demoted: box > 1 };
+    return { box: 1, dueDate: addDays(today, BOX_INTERVALS[1]), advanced: false };
   }
   if (attemptCueLevel === 0 && !hintUsed) {
     const nb = Math.min(MAX_BOX, box + 1);
-    return { box: nb, dueDate: addDays(today, BOX_INTERVALS[nb]), advanced: nb > box, demoted: false };
+    return { box: nb, dueDate: addDays(today, BOX_INTERVALS[nb]), advanced: nb > box };
   }
-  return { box, dueDate: addDays(today, BOX_INTERVALS[box]), advanced: false, demoted: false };
+  return { box, dueDate: addDays(today, BOX_INTERVALS[box]), advanced: false };
 }
 
 /* ------------------------------------------------------------ queue build */
@@ -406,7 +396,7 @@ export const LEARN_STEPS = 4;
  * equal-priority card you can, but a High review card still beats a Low
  * learning card — learning does not get to swallow the whole session.
  */
-export const LEARNING_URGENCY_BONUS = 7;
+const LEARNING_URGENCY_BONUS = 7;
 
 export const CONFIDENCE = { NEW: 'new', FAMILIAR: 'familiar', KNOWN: 'known' };
 
@@ -506,7 +496,7 @@ export function buildQueue(cards, today, cap = 15, rng = defaultRng) {
     .sort((a, b) => urgency(b, today) - urgency(a, today) || (a.createdAt < b.createdAt ? -1 : 1));
   const taken = ranked.slice(0, cap);
   const rolled = ranked.slice(cap);
-  return { queue: shuffle(taken, rng), dueCount: due.length, rolled, cap };
+  return { queue: shuffle(taken, rng), rolled };
 }
 
 /**
@@ -554,7 +544,7 @@ export function hintWarnings(hint, answer, pattern) {
 }
 
 /** One review in four tests the mediator instead of going straight to feedback. */
-export const MEDIATOR_TEST_RATE = 0.25;
+const MEDIATOR_TEST_RATE = 0.25;
 
 export function shouldTestMediator(card, rng = defaultRng) {
   const withText = (card.mediators || []).map((m, i) => (m && m.trim() ? i : -1)).filter((i) => i >= 0);
@@ -585,19 +575,6 @@ export function newCard({ label, format, answer, chunkPattern, mediators, hint, 
     box: 1,
     dueDate: today,
     createdAt: new Date().toISOString(),
-  };
-}
-
-/**
- * Re-chunking changes what a cue level means, so the level resets to the new
- * maximum. Mediator text survives for any chunk whose boundaries didn't move.
- */
-export function rechunkCard(card, newPattern) {
-  return {
-    ...card,
-    chunkPattern: newPattern.slice(),
-    mediators: remapMediators(card.chunkPattern, newPattern, card.mediators),
-    cueLevel: maxCueLevel(newPattern),
   };
 }
 
@@ -664,7 +641,7 @@ export function applyAttempt(card, opts, today = todayISO(), ts = new Date().toI
   };
 }
 
-export function cardId() {
+function cardId() {
   const a = new Uint8Array(8);
   crypto.getRandomValues(a);
   return [...a].map((b) => b.toString(16).padStart(2, '0')).join('');

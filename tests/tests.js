@@ -4,6 +4,7 @@
 import * as L from '../js/logic.js';
 import * as C from '../js/crypto.js';
 import { buildBackup, parseBackup, mergeStates } from '../js/backup.js';
+import { WORDS } from '../js/wordlist.js';
 
 const results = [];
 let group = '';
@@ -44,6 +45,11 @@ const card = (over = {}) => ({
   cueLevel: 3, box: 1, dueDate: '2026-01-01', createdAt: '2026-01-01T00:00:00.000Z',
   ...over,
 });
+
+/** Cue cells as text: '_' for a hidden character, '-' between chunks. */
+const drawCues = (answer, pattern, level) => L.cueCells(answer, pattern, level)
+  .map((chunk) => chunk.map((cell) => (cell.shown ? cell.char : '_')).join(''))
+  .join('-');
 
 /* ==================================================== normalize & equals */
 
@@ -105,30 +111,30 @@ export async function runAll() {
 
   /* ============================================================ cueMask */
 
-  describe('cueMask');
+  describe('cues');
 
-  eq('ssn level 3', L.cueMask('123456789', [3, 2, 4], 3), '1__-4_-6___');
-  eq('ssn level 2', L.cueMask('123456789', [3, 2, 4], 2), '1__-4_-____');
-  eq('ssn level 1', L.cueMask('123456789', [3, 2, 4], 1), '1__-__-____');
-  eq('ssn level 0', L.cueMask('123456789', [3, 2, 4], 0), '___-__-____');
+  eq('ssn level 3', drawCues('123456789', [3, 2, 4], 3), '1__-4_-6___');
+  eq('ssn level 2', drawCues('123456789', [3, 2, 4], 2), '1__-4_-____');
+  eq('ssn level 1', drawCues('123456789', [3, 2, 4], 1), '1__-__-____');
+  eq('ssn level 0', drawCues('123456789', [3, 2, 4], 0), '___-__-____');
 
-  eq('single chunk level 0', L.cueMask('123456789', [9], 0), '_________');
+  eq('single chunk level 0', drawCues('123456789', [9], 0), '_________');
   eq('single chunk max cue level is 0', L.maxCueLevel([9]), 0);
   eq('multi chunk max cue level is chunk count', L.maxCueLevel([3, 2, 4]), 3);
 
-  eq('alphanumeric level 2', L.cueMask('7XY312AB', [3, 3, 2], 2), '7__-3__-__');
-  eq('alphanumeric level 3', L.cueMask('7XY312AB', [3, 3, 2], 3), '7__-3__-A_');
+  eq('alphanumeric level 2', drawCues('7XY312AB', [3, 3, 2], 2), '7__-3__-__');
+  eq('alphanumeric level 3', drawCues('7XY312AB', [3, 3, 2], 3), '7__-3__-A_');
 
-  eq('length-1 chunk reveals itself at that level', L.cueMask('12345', [1, 4], 1), '1-____');
-  eq('length-1 chunk masked below its level', L.cueMask('12345', [1, 4], 0), '_-____');
-  eq('length-1 chunk in the middle', L.cueMask('12345', [2, 1, 2], 3), '1_-3-4_');
+  eq('length-1 chunk reveals itself at that level', drawCues('12345', [1, 4], 1), '1-____');
+  eq('length-1 chunk masked below its level', drawCues('12345', [1, 4], 0), '_-____');
+  eq('length-1 chunk in the middle', drawCues('12345', [2, 1, 2], 3), '1_-3-4_');
 
   // An ISO date's own dashes are ordinary characters, so chunking on them puts a
   // separator next to a separator. That is exactly why dates default to no
   // chunking — the format already carries its structure.
-  eq('date chunked by parts', L.cueMask('1990-05-01', [4, 1, 2, 1, 2], 5), '1___---0_---0_');
-  eq('date chunked around the dashes', L.cueMask('1990-05-01', [5, 3, 2], 2), '1____-0__-__');
-  eq('date default single chunk', L.cueMask('1990-05-01', [10], 0), '__________');
+  eq('date chunked by parts', drawCues('1990-05-01', [4, 1, 2, 1, 2], 5), '1___---0_---0_');
+  eq('date chunked around the dashes', drawCues('1990-05-01', [5, 3, 2], 2), '1____-0__-__');
+  eq('date default single chunk', drawCues('1990-05-01', [10], 0), '__________');
 
   eq('formatAnswer inserts separators', L.formatAnswer('123456789', [3, 2, 4]), '123-45-6789');
   eq('cueCells shape matches pattern', L.cueCells('12345', [2, 3], 1).map((c) => c.length), [2, 3]);
@@ -167,11 +173,6 @@ export async function runAll() {
     L.remapMediators([3, 2, 4], [4, 1, 4], ['a', 'b', 'c']), ['', '', 'c']);
   eq('mediators fully survive an identity re-chunk',
     L.remapMediators([3, 2, 4], [3, 2, 4], ['a', 'b', 'c']), ['a', 'b', 'c']);
-
-  const rc = L.rechunkCard(card({ cueLevel: 0, mediators: ['a', 'b', 'c'] }), [3, 2, 2, 2]);
-  eq('re-chunk resets cue level to the new max', rc.cueLevel, 4);
-  eq('re-chunk preserves unmoved mediators', rc.mediators, ['a', 'b', '', '']);
-  eq('re-chunk keeps the answer', rc.answer, '123456789');
 
   /* =============================================================== fade */
 
@@ -227,7 +228,7 @@ export async function runAll() {
   ];
 
   const q = L.buildQueue(deck, today, 15, seeded(7));
-  eq('due count excludes the future card', q.dueCount, 4);
+  eq('the future card is left out', q.queue.map((c) => c.id).sort(), ['a', 'b', 'c', 'd']);
   eq('nothing rolls under the cap', q.rolled.length, 0);
 
   const capped = L.buildQueue(deck, today, 2, seeded(7));
@@ -235,7 +236,6 @@ export async function runAll() {
   eq('longest overdue are taken first', capped.queue.map((c) => c.id).sort(), ['a', 'b']);
   eq('the rest roll over', capped.rolled.map((c) => c.id).sort(), ['c', 'd']);
   eq('roll-over does not rewrite due dates', capped.rolled.map((c) => c.dueDate), ['2026-03-08', '2026-03-10']);
-  eq('due count still reports the true total', capped.dueCount, 4);
 
   const orderA = L.buildQueue(deck, today, 15, seeded(1)).queue.map((c) => c.id);
   const orderB = L.buildQueue(deck, today, 15, seeded(99)).queue.map((c) => c.id);
@@ -434,7 +434,7 @@ export async function runAll() {
   ok('the minimum iteration count is the OWASP floor', C.MIN_ITERATIONS === 600000);
   ok('generated passphrase has five words', C.generatePassphrase(5).split(' ').length === 5);
   ok('generated passphrases differ', C.generatePassphrase(5) !== C.generatePassphrase(5));
-  eq('five words is 60 bits', C.passphraseBits(5), 60);
+  eq('the word list has 4096 different words, 12 bits each', new Set(WORDS).size, 4096);
 
   /* ============================================================= backup */
 
@@ -493,5 +493,3 @@ export async function runAll() {
 
   return results;
 }
-
-export { results };

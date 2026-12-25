@@ -16,7 +16,7 @@ const el = (tag, cls, text) => {
 const SCREENS = ['setup', 'unlock', 'home', 'empty', 'review', 'summary', 'cards', 'edit', 'settings'];
 let currentScreen = null;
 
-export function show(name) {
+function show(name) {
   for (const s of SCREENS) $('s-' + s).hidden = s !== name;
   currentScreen = name;
   window.scrollTo(0, 0);
@@ -173,7 +173,7 @@ function initSetup() {
   $('setup-own').onclick = () => { setSetupMode('own'); $('setup-input').focus(); };
   $('setup-back-gen').onclick = () => setSetupMode('generated');
   $('setup-input').addEventListener('input', () => {
-    $('setup-strength').textContent = strengthNote($('setup-input').value).text;
+    $('setup-strength').textContent = strengthNote($('setup-input').value);
   });
   $('setup-confirm').addEventListener('keydown', (e) => { if (e.key === 'Enter') doSetup(); });
   $('setup-go').onclick = doSetup;
@@ -233,7 +233,7 @@ function initUnlock() {
   $('unlock-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') doUnlock(); });
 }
 
-export function showUnlock() {
+function showUnlock() {
   $('unlock-input').value = '';
   setError('unlock-error');
   $('unlock-spinner').hidden = true;
@@ -266,7 +266,7 @@ async function doUnlock() {
 
 let bannerDismissed = false;
 
-export function goHome() {
+function goHome() {
   const st = S.getState();
   const today = L.todayISO();
   const { queue, rolled } = L.buildQueue(st.cards, today, st.sessionCap);
@@ -307,7 +307,7 @@ function initHome() {
     if (!st.cards.length) return openEditor(null);
     const q = L.buildQueue(st.cards, L.todayISO(), st.sessionCap);
     if (!q.queue.length) return showEmpty();
-    startSession(q.queue, { optional: false, rolled: q.rolled, dueCount: q.dueCount, cap: q.cap });
+    startSession(q.queue, { optional: false, rolled: q.rolled });
   };
   $('home-cards').onclick = showCards;
   $('home-settings').onclick = showSettings;
@@ -322,7 +322,7 @@ function initHome() {
     const st = S.getState();
     const set = L.practiceSet(st.cards, L.todayISO(), Math.min(5, st.cards.length));
     if (!set.length) return toast('Add a card first.');
-    startSession(set, { optional: true, rolled: [], dueCount: set.length, cap: st.sessionCap });
+    startSession(set, { optional: true, rolled: [] });
   };
 }
 
@@ -346,8 +346,8 @@ function showEmpty() {
 let session = null;
 let turn = null;
 
-function startSession(queue, { optional, rolled, dueCount, cap, seen = [] }) {
-  session = { queue, i: 0, optional, rolled, dueCount, cap, results: [], seen };
+function startSession(queue, { optional, rolled, seen = [] }) {
+  session = { queue, i: 0, optional, rolled, results: [], seen };
   show('review');
   nextCard();
 }
@@ -356,10 +356,10 @@ function startSession(queue, { optional, rolled, dueCount, cap, seen = [] }) {
 function continueSession() {
   const st = S.getState();
   const today = L.todayISO();
-  const seen = [...(session.seen || []), ...session.results.map((r) => r.id)];
+  const seen = [...session.seen, ...session.results.map((r) => r.id)];
   const q = L.nextBatch(st.cards, today, st.sessionCap, seen);
   if (!q.queue.length) { session = null; return goHome(); }
-  startSession(q.queue, { optional: false, rolled: q.rolled, dueCount: q.dueCount, cap: q.cap, seen });
+  startSession(q.queue, { optional: false, rolled: q.rolled, seen });
 }
 
 function nextCard() {
@@ -376,7 +376,6 @@ function nextCard() {
     learning,
     activity: learning ? L.pickActivity(card) : null,
     gapHidden: learning ? L.gapPlan(card.chunkPattern, card.learnStep) : null,
-    stage: null,
   };
 
   $('review-label').textContent = card.label;
@@ -399,7 +398,6 @@ function nextCard() {
 /** Step 0-2: the encoding half of a learning turn. The answer is on screen. */
 function showActivity() {
   const { card, activity } = turn;
-  turn.stage = 'activity';
   $('review-answer-area').hidden = true;
   $('act-anchor').hidden = activity !== 'anchor';
   $('act-assemble').hidden = activity !== 'assemble';
@@ -416,7 +414,11 @@ function showActivity() {
     turn.assembleShown = false;
     $('assemble-undo').hidden = false;
     $('assemble-check').textContent = 'Check';
-    renderAssemble();
+    const { correct, tiles } = L.assembleTiles(card.answer, card.chunkPattern);
+    turn.assembleCorrect = correct;
+    turn.assemblePicked = [];
+    turn.assembleTiles = tiles;
+    drawAssemble();
     const extra = turn.assembleTiles.length - turn.assembleCorrect.length;
     $('activity-note').textContent = `Tap the groups in order.${extra ? ` ${extra} ${extra === 1 ? "doesn't" : "don't"} belong.` : ''}`;
   }
@@ -425,7 +427,6 @@ function showActivity() {
 /** The retrieval half: a gap check, which is what actually gates advancement. */
 function showCheck() {
   const { card, learning } = turn;
-  turn.stage = 'check';
   $('act-anchor').hidden = true;
   $('act-assemble').hidden = true;
   $('review-answer-area').hidden = false;
@@ -469,15 +470,6 @@ function renderAidRows(box, answer, pattern, values) {
     row.append(label, input);
     box.appendChild(row);
   });
-}
-
-function renderAssemble() {
-  const { card } = turn;
-  const { correct, tiles } = L.assembleTiles(card.answer, card.chunkPattern);
-  turn.assembleCorrect = correct;
-  turn.assemblePicked = [];
-  turn.assembleTiles = tiles;
-  drawAssemble();
 }
 
 function drawAssemble() {
@@ -660,7 +652,6 @@ function openFeedback() {
   $('fb-hint').textContent = card.hint ? `Hint: ${card.hint}` : '';
 
   const newCue = L.applyFade(turn.cueLevel, card.chunkPattern, correct, turn.hintUsed);
-  turn.newCue = newCue;
   const cap = L.maxCueLevel(card.chunkPattern);
 
   const preview = $('fb-next-mask');
@@ -692,7 +683,6 @@ function commitTurn() {
   const { card, correct } = turn;
   const st = S.getState();
 
-  const learnFrom = L.isLearning(card) ? card.learnStep : null;
   const res = L.applyAttempt(card, {
     correct,
     hintUsed: turn.hintUsed,
@@ -718,7 +708,6 @@ function commitTurn() {
     boxFrom,
     boxTo: card.box,
     advanced: res.advanced,
-    learnFrom,
     learnTo: L.isLearning(card) ? card.learnStep : null,
     graduated: !!res.graduated,
   });
@@ -746,7 +735,7 @@ function showSummary() {
     list.appendChild(li);
   }
 
-  const rolled = session.rolled || [];
+  const { rolled } = session;
   const note = session.optional
     ? 'Practice only. Your schedule stays the same.'
     : rolled.length ? `${plural(rolled.length, 'more card is', 'more cards are')} waiting.` : '';

@@ -347,4 +347,3 @@ zero zimbabwe zone zoom
 `;
 
 export const WORDS = Object.freeze(RAW.trim().split(/\s+/));
-export const BITS_PER_WORD = Math.log2(WORDS.length); // 12
